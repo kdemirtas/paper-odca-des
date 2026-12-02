@@ -22,13 +22,16 @@ Key features:
 ```
 paper/                     LaTeX manuscript (Elsevier elsarticle format)
   paper-odca-des_smpt.tex    Manuscript source
+  supplement_smpt.tex        Supplementary material (worked example, incident density heatmaps)
   references.bib             Bibliography
   highlights_smpt.txt        Highlights file for the journal's submission system
   elsarticle.cls, elsarticle-num-names.bst   Class and bibliography style
-  make-submission.sh         Journal build: the PDF and the source package for the submission system
-  make-preprint.sh           Preprint build (single-spaced, no journal footer): the PDF and its source archive
-  journal/paper-odca-des.pdf   Journal-format manuscript
-  preprint/paper-odca-des.pdf  Preprint (same text, plain title block)
+  make-submission.sh         Journal build: the PDFs and the source package for the submission system
+  make-preprint.sh           Preprint build (no journal footer): the PDFs and their source archive
+  journal/paper-odca-des.pdf             Journal-format manuscript
+  journal/paper-odca-des-supplement.pdf  Supplementary material, journal build
+  preprint/paper-odca-des.pdf            Preprint (same text, plain title block)
+  preprint/paper-odca-des-supplement.pdf Supplementary material, preprint build
 
 figures/            Paper figures (PDF)
 
@@ -109,13 +112,13 @@ Figures are saved to `figures/`.
 
 ```bash
 cd paper
-./make-submission.sh   # journal/paper-odca-des.pdf and journal/submission.zip
-./make-preprint.sh     # preprint/paper-odca-des.pdf and preprint/paper-odca-des.tar.gz
+./make-submission.sh   # journal/paper-odca-des.pdf, journal/paper-odca-des-supplement.pdf and journal/submission.zip
+./make-preprint.sh     # preprint/paper-odca-des.pdf, preprint/paper-odca-des-supplement.pdf and preprint/paper-odca-des.tar.gz
 ```
 
-Both build the one source, `paper-odca-des_smpt.tex`, in a clean folder. Only the two PDFs are
-tracked; the archives beside them (the journal's source package, the preprint's source) are not.
-The preprint PDF is the file for the Zenodo record.
+Both build the manuscript, `paper-odca-des_smpt.tex`, and its supplement, `supplement_smpt.tex`,
+in a clean folder. Only the PDFs are tracked; the archives beside them (the journal's source
+package, the preprint's source) are not. The preprint PDFs are the files for the Zenodo record.
 
 ## Key Parameters (HDV Defaults)
 

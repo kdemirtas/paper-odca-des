@@ -1,0 +1,140 @@
+\documentclass[preprint,number,nopreprintline]{elsarticle}
+
+% Supplementary material to paper-odca-des_smpt.tex. Built in the same folder, after the
+% manuscript, by make-submission.sh and make-preprint.sh: xr reads the manuscript's .aux so
+% that references to its sections, equations and tables carry the manuscript's numbers.
+
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xr-hyper}
+\externaldocument[M-]{paper-odca-des_smpt}
+\usepackage{hyperref}
+
+\newcommand{\Tacq}{T^{\text{acq}}}
+
+\renewcommand{\thesection}{S\arabic{section}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\theequation}{S\arabic{equation}}
+
+\journal{Simulation Modelling Practice and Theory}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{Supplementary material for:\\Discrete Event Traffic Simulation Framework\\using Object-Driven Cellular Automata}
+
+\author[asu]{Kerem Demirta\c{s}\corref{cor1}}
+\ead{keremdemirtas@gmail.com}
+\author[asu]{Pitu Mirchandani}
+\author[ssebe]{Xuesong Zhou}
+
+\cortext[cor1]{Corresponding author}
+\affiliation[asu]{organization={School of Computing and Augmented Intelligence, Arizona State University},
+                   city={Tempe},
+                   state={AZ},
+                   postcode={85287},
+                   country={USA}}
+\affiliation[ssebe]{organization={School of Sustainable Engineering and the Built Environment, Arizona State University},
+                   city={Tempe},
+                   state={AZ},
+                   postcode={85287},
+                   country={USA}}
+
+\begin{abstract}
+This supplement holds two items referred to in the manuscript: a worked three-vehicle example that traces the synchronous NaSch update and the ODCA-DES event sequence side by side (Section~\ref{sec:example}, referred to from Section~\ref{M-sec:ca_comparison} of the manuscript), and the lane-by-lane density heatmaps of the temporary-incident experiment (Section~\ref{sec:heatmap}, referred to from Section~\ref{M-sec:exp_incident}). Section, equation, table and figure numbers without an S prefix refer to the manuscript.
+\end{abstract}
+
+\end{frontmatter}
+
+\section{Illustrative example: three vehicles under both update schemes}
+\label{sec:example}
+
+Consider three vehicles ($A$, $B$, $C$) on a single-lane road with cells indexed $1, 2, \ldots, 10$; a vehicle leaves the road on arriving at cell~10 and releases that cell $\tau$ later. At time $t=0$: vehicle $A$ is at cell~8 with speed $v_A = 2\;\text{cells/s}$, vehicle $B$ is at cell~5 with speed $v_B = 3\;\text{cells/s}$, and vehicle $C$ is at cell~1 with speed $v_C = 3\;\text{cells/s}$. Parameters: $\tau = 1\;\text{s}$, $\ell = 1\;\text{cell}$. Both evolutions below, and Figure~\ref{fig:example_trajectories}, are computed from the rules as stated.
+
+\paragraph{NaSch evolution ($\Delta t = 1\;\text{s}$, $v_{\max} = 3$)}
+At each timestep, all vehicles simultaneously execute: (1) accelerate by~1 (up to $v_{\max}$), (2) decelerate to the number of empty cells ahead if that gap is smaller than the speed, (3) randomize, (4) move. Random slowdown is switched off ($p = 0$) so that the example is deterministic. Table~\ref{tab:nasch_example} traces the resulting state evolution.
+
+\begin{table}[ht]
+\centering
+\caption{NaSch synchronous update for three vehicles. Speeds are integers; all updates occur simultaneously at each timestep. $^*$Deceleration applied due to gap constraint.}
+\label{tab:nasch_example}
+\begin{tabular}{@{}ccccccc@{}}
+\toprule
+$t$ & \multicolumn{2}{c}{Vehicle $A$} & \multicolumn{2}{c}{Vehicle $B$} & \multicolumn{2}{c}{Vehicle $C$} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
+ & cell & $v$ & cell & $v$ & cell & $v$ \\
+\midrule
+0 & 8 & 2 & 5 & 3 & 1 & 3 \\
+1 & exit & -- & 7 & 2$^*$ & 4 & 3 \\
+2 & -- & -- & 10 & 3 & 6 & 2$^*$ \\
+3 & -- & -- & exit & -- & 9 & 3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.85\textwidth]{../figures/fig_example_trajectories.pdf}
+    \caption{The three-vehicle example in space and time. (a)~NaSch: positions exist only at whole seconds and jump by whole cells (Table~\ref{tab:nasch_example}). (b)~ODCA-DES: a mark is the arrival in a cell (Table~\ref{tab:odca_example}); a thick pale segment is a wait between requesting the next cell and seizing it, while the vehicle ahead still holds it.}
+    \label{fig:example_trajectories}
+\end{figure}
+
+At $t=1$, vehicle $B$ slows to 2\,cells/s and stops at cell~7 because it sees $A$ at cell~8, $A$'s position at $t=0$, although $A$ leaves the road in the same update: under the synchronous update every vehicle reacts to the state of the previous step. At $t=2$, $C$ is held back in the same way by $B$'s position at $t=1$. Speed adjustments are abrupt (integer steps), and the gap-checking rule must be carefully ordered to avoid collisions.
+
+\paragraph{ODCA-DES evolution}
+Each vehicle follows the protocol of Section~\ref{M-sec:movement} of the manuscript on its own timeline. At $t=0$ each requests its next cell and, the cell being free, seizes it at once: $A$ seizes cell~9, $B$ cell~6 and $C$ cell~2. Each then crosses into it in $\ell/v$ seconds, 0.5\,s for $A$ and 0.333\,s for $B$ and $C$. Events are processed in chronological order, as shown in Table~\ref{tab:odca_example}.
+
+\begin{table}[ht]
+\centering
+\caption{ODCA-DES event sequence for three vehicles up to $t = 1.5$\,s. Times are continuous; events are processed in chronological order. A vehicle requests its next cell as soon as it arrives in a cell, and advances independently until resource contention occurs.}
+\label{tab:odca_example}
+\begin{tabular}{@{}clll@{}}
+\toprule
+Time (s) & Event & Vehicle & Notes \\
+\midrule
+0.000 & Acquire cells 9, 6, 2 & $A,B,C$ & $A$@8, $B$@5, $C$@1; all free \\
+0.333 & Arrive cell 6, acquire 7 & $B$ & Free \\
+0.333 & Arrive cell 2, acquire 3 & $C$ & Free \\
+0.500 & Arrive cell 9, acquire 10 & $A$ & Free \\
+0.667 & Arrive cell 7, request 8 & $B$ & \textbf{Wait}: $A$ holds cell 8 until $t=1.0$ \\
+0.667 & Arrive cell 3, acquire 4 & $C$ & Free \\
+1.000 & Release cell 8 & $A$ & Delayed release: $\Tacq(9,A) + \tau = 0 + 1.0$ \\
+1.000 & Acquire cell 8 & $B$ & Resource freed; $B$ seizes \\
+1.000 & Release cell 5 & $B$ & $\Tacq(6,B) + \tau = 0 + 1.0$ \\
+1.000 & Arrive cell 4, acquire 5 & $C$ & Released by $B$ at $t = 1.0$ \\
+1.000 & Arrive cell 10, leave road & $A$ & Holds cell 10 until $t = 2.0$ \\
+1.333 & Arrive cell 8, request 9 & $B$ & \textbf{Wait}: $A$ holds cell 9 until $t=1.5$ \\
+1.333 & Arrive cell 5, acquire 6 & $C$ & Released by $B$ at $t = 1.333$ \\
+1.500 & Release cell 9 & $A$ & $\Tacq(10,A) + \tau = 0.5 + 1.0$ \\
+1.500 & Acquire cell 9 & $B$ & Resource freed; $B$ seizes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Several key differences are visible:
+\begin{enumerate}
+    \item \textbf{Continuous timing:} Events occur at $t = 0.333, 0.500, 0.667, \ldots$ rather than at integer timesteps, reflecting the continuous speeds.
+    \item \textbf{Asynchronous interaction:} Each vehicle generates events on its own timeline without waiting for a global clock tick, and interacts only with the vehicle directly ahead, through the cells that vehicle releases: $C$ never waits for $A$, and waits for $B$ only from cell~7 on (Figure~\ref{fig:example_trajectories}b).
+    \item \textbf{Resource-mediated conflict:} Vehicle $B$ does not ``check its gap'' to $A$. Instead, it requests cell~8, finds it occupied, and waits. The delay emerges from $A$'s release schedule, not from an explicit deceleration rule.
+    \item \textbf{Headway emergence:} $B$ acquires cell~8 at $t = 1.0$, exactly $\tau = 1.0$\,s after $A$ acquired cell~9 at $t = 0$, and arrives in it at $t = 1.333$, which is $\tau + \ell/v_B$ after $A$ was there at $t = 0$. The headway $h = \tau + \ell/v$ of Eq.~(\ref{M-eq:headway}) of the manuscript is produced by the resource protocol without any headway-enforcement rule.
+\end{enumerate}
+
+\section{Density heatmaps of the temporary-incident experiment}
+\label{sec:heatmap}
+
+Figure~\ref{fig:incident_heatmap} gives the lane-by-lane time-space density heatmaps of the incident experiment of Section~\ref{M-sec:exp_incident} of the manuscript, in the same layout as its trajectory figure (Figure~\ref{M-fig:incident_trajectories} there): the baseline on the left, the 20-minute closure of lanes~3 and~4 on the right, one row per lane.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{../figures/fig_incident_heatmap.pdf}
+    \caption{Lane-by-lane time-space density heatmaps (15\,s $\times$ 75\,m bins): baseline (left) vs.\ the 20-minute closure of lanes~3 and~4 (right). White dashed lines on the incident panels mark incident onset ($t=300$\,s) and clearance ($t=1500$\,s). The uniform baseline contrasts with lane-specific congestion patterns: lane~4 shows direct blockage impact, while lanes~1--3 show progressive density increases from merging traffic.}
+    \label{fig:incident_heatmap}
+\end{figure}
+
+\end{document}

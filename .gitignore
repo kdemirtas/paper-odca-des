@@ -41,9 +41,11 @@ data/
 # Local-only working artifacts (drafts, scratch, emails)
 misc/
 
-# paper/journal/ and paper/preprint/ track the built PDF only; the upload archives and source
-# trees beside it are rebuilt by paper/make-submission.sh and paper/make-preprint.sh
+# paper/journal/ and paper/preprint/ track the built PDFs only; the upload archives and source
+# trees beside them are rebuilt by paper/make-submission.sh and paper/make-preprint.sh
 paper/journal/*
 !paper/journal/paper-odca-des.pdf
+!paper/journal/paper-odca-des-supplement.pdf
 paper/preprint/*
 !paper/preprint/paper-odca-des.pdf
+!paper/preprint/paper-odca-des-supplement.pdf
