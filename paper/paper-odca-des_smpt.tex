@@ -1,4 +1,4 @@
-\documentclass[review,number]{elsarticle}
+\documentclass[preprint,number]{elsarticle}
 
 \usepackage[margin=2cm]{geometry}
 \usepackage[T1]{fontenc}
@@ -11,6 +11,15 @@
 \usepackage{hyperref}
 \usepackage{subcaption}
 \usepackage[section]{placeins}   % a float never crosses into the next section
+\usepackage{enumitem}
+\setlist{topsep=2pt, itemsep=1pt, parsep=0pt}
+% floats share pages with text rather than taking a page of their own
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.6}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.85}
+\setcounter{topnumber}{3}
+\renewcommand{\bibfont}{\footnotesize}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,fit,backgrounds,shapes.geometric,calc}
 
@@ -67,32 +76,32 @@ That setting is not a convenience. Autonomous vehicles (AVs) and human-driven ve
 
 Existing simulation approaches fall broadly into two categories. Microscopic traffic simulators such as SUMO \citep{lopez2018microscopic} and Vissim \citep{fellendorf2010microscopic} model individual vehicles with detailed behavioral rules but rely on fixed-timestep updates: every vehicle is evaluated at every timestep (typically 0.1--1.0\,s) regardless of whether any meaningful interaction has occurred. This synchronous update scheme introduces computational redundancy, particularly in free-flow regions where vehicles travel independently. Cellular automata (CA) models, introduced by \citet{nagel1992cellular}, offer a computationally efficient alternative through discretized space and simple local update rules. However, classical CA models also employ synchronous parallel updates and restrict vehicle speeds to integer values (cells per timestep), producing artificial speed plateaus and unrealistic fundamental diagrams \citep{maerivoet2005cellular}.
 
-Both paradigms share a fundamental limitation: time advances in fixed increments, forcing all vehicles to synchronize at a global clock. This is at odds with the physical reality of traffic, where vehicle interactions are inherently asynchronous: a lane change on one side of the freeway has no immediate causal relationship with car following on the other. Moreover, the fixed-timestep approach makes it difficult to naturally model the heterogeneous perception and reaction characteristics of mixed AV/HDV traffic, where AVs may operate at update frequencies orders of magnitude higher than human reaction times.
+Both paradigms share a fundamental limitation: time advances in fixed increments, forcing all vehicles to synchronize at a global clock, although vehicle interactions are inherently asynchronous (a lane change on one side of the freeway has no immediate causal relationship with car following on the other), and the fixed timestep sits awkwardly with mixed AV/HDV traffic, where AVs may operate at update frequencies orders of magnitude higher than human reaction times.
 
 This paper proposes an alternative paradigm: an \textbf{Object-Driven Cellular Automata (ODCA)} framework embedded in a \textbf{Discrete Event Simulation (DES)} environment. The key innovations are:
 
 \begin{enumerate}
     \renewcommand{\theenumi}{\roman{enumi}}\renewcommand{\labelenumi}{\theenumi)}
-    \item \textbf{Vehicle-centric dynamics: the cell has state but no rules.} Each vehicle is modeled as an autonomous simulation process that advances through the freeway by acquiring and releasing cell resources. Time progresses from event to event, not in fixed increments, so computation is concentrated where interactions actually occur. Putting a cellular automaton on a discrete-event engine is not itself new: Cell-DEVS \citep{wainer2001timed,wainer2014cellular} has done so since 2001, and has been applied to traffic \citep{davidson2000specifying,wainer2006atlas}. What is new here is the inversion of which entity is active. In Cell-DEVS the cell is an atomic model holding state and a transition function, and a vehicle is a value that propagates between cells; in ODCA-DES the vehicle is the process, and the cell holds state (its occupancy, whether it is blocked, the speed limit posted on it) but no transition rule: it never changes its own state or another's, and every behaviour belongs to the vehicle. Section~\ref{sec:lit_des} states the consequences.
+    \item \textbf{Vehicle-centric dynamics: the cell has state but no rules.} Each vehicle is an autonomous simulation process that advances through the freeway by acquiring and releasing cell resources, and time progresses from event to event. Putting a cellular automaton on a discrete-event engine is not itself new: Cell-DEVS \citep{wainer2001timed,wainer2014cellular} has done so since 2001, and has been applied to traffic \citep{davidson2000specifying,wainer2006atlas}. What is new here is the inversion of which entity is active: the cell holds state (its occupancy, whether it is blocked, the speed limit posted on it) but no transition rule, and every behaviour belongs to the vehicle. Section~\ref{sec:lit_des} states the consequences.
 
-    \item \textbf{Resource-based conflict resolution.} Freeway cells are modeled as priority-allowing resources. A vehicle requesting an occupied cell simply waits until the resource is released, and congestion emerges naturally from resource contention rather than explicit gap-checking rules.
+    \item \textbf{Resource-based conflict resolution.} Freeway cells are priority-allowing resources. A vehicle requesting an occupied cell waits until the resource is released, and congestion emerges from resource contention rather than from explicit gap-checking rules.
 
-    \item \textbf{Hybrid discretization.} Space is discrete (cells), but vehicle speeds are continuous and time advances continuously through event scheduling. This eliminates the integer-speed constraint of classical CA while preserving the simple spatial structure that makes CA models tractable.
+    \item \textbf{Hybrid discretization.} Space is discrete (cells), but vehicle speeds are continuous and time advances continuously through event scheduling, which eliminates the integer-speed constraint of classical CA while keeping the spatial structure that makes CA models tractable.
 
-    \item \textbf{Native $T(x,n)$ trajectory output.} The framework operates in the passage-time coordinate system, producing trajectory data that directly records the time each vehicle passes each cell. This aligns with Newell's kinematic wave theory \citep{newell1993simplified} and enables analytical connections to traffic flow theory that timestep-based simulators cannot provide natively.
+    \item \textbf{Native $T(x,n)$ trajectory output.} The framework records the time each vehicle passes each cell, the passage-time coordinate system of Newell's kinematic wave theory \citep{newell1993simplified}.
 
-    \item \textbf{Decoupled driver and movement architecture.} The behavioral layer (speed and direction decisions) is separated from the physical layer (cell-by-cell resource acquisition), enabling modular integration of car-following models, lane-change models, and AV control logic without modifying the movement engine.
+    \item \textbf{Decoupled driver and movement architecture.} The behavioral layer (speed and direction decisions) is separated from the physical layer (cell-by-cell resource acquisition), so car-following models, lane-change models and AV control logic are integrated without modifying the movement engine.
 
-    \item \textbf{Event-driven driver process.} Each vehicle's driver re-evaluates speed and lane-change decisions not at fixed intervals, but in response to movements of neighboring vehicles. This push-based reactive architecture means that vehicles in free flow generate minimal computational events, while vehicles in congested regions respond immediately to local density changes, a property that fixed-timestep simulators cannot provide without evaluating every vehicle at every step.
+    \item \textbf{Event-driven driver process.} A driver re-evaluates speed and lane-change decisions in response to movements of neighboring vehicles, not at fixed intervals, so vehicles in free flow generate few computational events while vehicles in congested regions respond immediately to local density changes.
 
     \item \textbf{Physically motivated lane-change safety.} Lane-change feasibility is assessed through speed-dependent closing-speed gaps, and mandatory lane changes incorporate blockage-aware urgency inflation, producing realistic incident dynamics without cooperative communication between vehicles.
 
-    \item \textbf{Closed-form capacity expression for mixed traffic.} The resource protocol parameters yield an analytical expression for the capacity effect of AV penetration, providing a direct link between simulation mechanics and macroscopic traffic quantities.
+    \item \textbf{Closed-form capacity expression for mixed traffic.} The resource protocol parameters yield an analytical expression for the capacity effect of AV penetration, a direct link between simulation mechanics and macroscopic traffic quantities.
 \end{enumerate}
 
 The result is an event-driven microsimulation on a cellular lattice. It combines the behavioral detail of microscopic models, the spatial simplicity of cellular automata and the asynchronous efficiency of discrete event simulation. The modelling pattern itself does not depend on traffic. A lattice of unit-capacity resources, acquired by object processes that carry all the behaviour, could serve wherever discrete space is a contended medium. This paper reports one domain only, so that transfer is a property of the protocol, not a demonstrated result; a second domain is future work. Traffic offers a theory to check the pattern against. Section~\ref{sec:analytical} shows that the protocol's release delay reproduces Newell's headways and a triangular fundamental diagram in closed form, with no parameter fitted to produce them.
 
-The remainder of this paper is organized as follows. Section~\ref{sec:literature} reviews the relevant literature on cellular automata, traffic microsimulation, and discrete event simulation in transportation. Section~\ref{sec:framework} presents the ODCA-DES framework in detail, including the hybrid discretization scheme, resource-based movement protocol, and decoupled driver architecture. Section~\ref{sec:analytical} derives analytical properties of the framework, including headway consistency and fundamental diagram relationships. Section~\ref{sec:experiments} presents computational experiments demonstrating the framework's capabilities. Section~\ref{sec:conclusion} concludes with a discussion of contributions and future research directions.
+Section~\ref{sec:literature} reviews the literature, Section~\ref{sec:framework} presents the framework, Section~\ref{sec:analytical} derives its analytical properties, Section~\ref{sec:experiments} reports the computational experiments and Section~\ref{sec:conclusion} concludes. A supplement holds a worked three-vehicle example and the density heatmaps of the incident experiment.
 
 
 % ============================================================
@@ -107,31 +116,19 @@ The foundational CA traffic model was introduced by \citet{nagel1992cellular}, k
 
 \citet{rickert1996two} extended the NaSch model to two lanes by introducing symmetric and asymmetric lane-change rules based on incentive and safety criteria. Subsequent extensions addressed slow-to-start behavior \citep{knospe2000towards}, velocity-dependent randomization, and anticipation effects. \citet{maerivoet2005cellular} provide a comprehensive review of CA traffic models and their variants.
 
-Despite their computational efficiency, CA models share several limitations that motivate the present work:
-
-\begin{itemize}
-    \item \textbf{Synchronous updates:} All vehicles update simultaneously at each timestep. This imposes an artificial global synchronization that does not reflect the asynchronous nature of real driver behavior.
-
-    \item \textbf{Integer speed constraint:} Speeds are restricted to $\{0, 1, \ldots, v_{\max}\}$ cells per timestep. This produces stepped fundamental diagrams and prevents accurate representation of car-following models that require continuous speed adjustments.
-
-    \item \textbf{Cell-centric perspective:} The simulation iterates over cells (or a global vehicle list with identical update timing), rather than allowing each vehicle to evolve on its own timeline. This makes it difficult to model heterogeneous populations with different perception delays and update frequencies.
-
-    \item \textbf{Rule-based interactions:} Vehicle interactions are governed by explicit conditional rules (e.g., ``if gap $<$ speed, then decelerate'') rather than emerging from physical resource constraints.
-\end{itemize}
+Despite their computational efficiency, CA models share four limitations that motivate the present work: all vehicles update simultaneously at each timestep, an artificial global synchronization; speeds are restricted to $\{0, 1, \ldots, v_{\max}\}$ cells per timestep, which produces stepped fundamental diagrams and excludes car-following models that need continuous speed adjustments; the simulation iterates over cells, or over a global vehicle list with identical update timing, rather than letting each vehicle evolve on its own timeline, so heterogeneous perception delays and update frequencies are hard to model; and vehicle interactions are governed by explicit conditional rules (``if gap $<$ speed, then decelerate'') rather than emerging from a physical resource constraint. Section~\ref{sec:ca_comparison} takes each of these up against the present framework.
 
 \subsection{Microscopic Traffic Simulation}
 \label{sec:lit_microsim}
 
 Microscopic simulators model individual vehicles with detailed behavioral sub-models for car following, lane changing, and route choice. Widely used platforms include SUMO \citep{lopez2018microscopic}, Vissim \citep{fellendorf2010microscopic}, and CORSIM. These simulators employ continuous-space vehicle tracking with high-fidelity behavioral models such as the Intelligent Driver Model \citep[IDM;][]{treiber2000congested}, Gipps' model \citep{gipps1981behavioural}, and the MOBIL lane-change model \citep{kesting2007general}.
 
-However, all major microsimulators operate on a fixed-timestep paradigm, typically with $\Delta t \in [0.1, 1.0]$\,s. At each timestep, the simulator evaluates every vehicle's acceleration and lane-change decisions, regardless of whether the vehicle is in a meaningful interaction. This creates computational overhead proportional to $N \times T / \Delta t$ where $N$ is the number of vehicles and $T$ is the simulation duration, even when large portions of the network are in free flow.
+However, all major microsimulators operate on a fixed-timestep paradigm, typically with $\Delta t \in [0.1, 1.0]$\,s, evaluating every vehicle's acceleration and lane-change decisions at each step whether or not the vehicle is in a meaningful interaction: a computational overhead proportional to $N \times T / \Delta t$ for $N$ vehicles over a duration $T$, even when large portions of the network are in free flow.
 
 \subsection{Discrete Event Simulation in Transportation}
 \label{sec:lit_des}
 
-Discrete event simulation (DES) is a modeling paradigm in which system state changes occur at discrete points in time triggered by events, and the simulation clock advances from event to event rather than in fixed increments \citep{banks2010discrete}. DES is the dominant paradigm in manufacturing, logistics, healthcare, and queueing systems, where entities (customers, parts, patients) move through networks of resources (machines, servers, beds) via process-based interactions.
-
-Despite its natural fit for modeling vehicles moving through infrastructure, DES has seen limited adoption in \emph{microscopic} traffic simulation, where the fixed-timestep paradigm remains dominant. Burghout's hybrid mesoscopic-microscopic framework \citep{burghout2005hybrid} uses DES at the mesoscopic level to model link traversal times while delegating vehicle interactions to a microscopic sub-model. Several studies have explored event-based traffic signal control \citep{barcelo2010models}, and queueing-network representations of signalized intersections naturally lend themselves to DES \citep{osorio2013simulation}. These approaches model vehicles at an aggregate or mesoscopic level, without the individual trajectory resolution needed for lane-level interactions, car-following dynamics, and mixed-autonomy analysis.
+Discrete event simulation (DES) is a modeling paradigm in which system state changes occur at discrete points in time triggered by events, and the simulation clock advances from event to event rather than in fixed increments \citep{banks2010discrete}; it is the dominant paradigm in manufacturing, logistics, healthcare and queueing systems, where entities move through networks of resources. Despite its natural fit for modeling vehicles moving through infrastructure, DES has seen limited adoption in \emph{microscopic} traffic simulation, where the fixed-timestep paradigm remains dominant. Burghout's hybrid mesoscopic-microscopic framework \citep{burghout2005hybrid} uses DES at the mesoscopic level to model link traversal times while delegating vehicle interactions to a microscopic sub-model. Several studies have explored event-based traffic signal control \citep{barcelo2010models}, and queueing-network representations of signalized intersections naturally lend themselves to DES \citep{osorio2013simulation}. These approaches model vehicles at an aggregate or mesoscopic level, without the individual trajectory resolution needed for lane-level interactions, car-following dynamics, and mixed-autonomy analysis.
 
 The closest antecedent of the present work is the Cell-DEVS formalism \citep{wainer2001timed,wainer2014cellular}, a discrete-event specification of cellular automata built on Zeigler's DEVS \citep{zeigler2000theory}. Cell-DEVS makes each cell an atomic DEVS model whose state changes propagate through the cell space via transport or inertial delays, so cell updates are asynchronous and event-driven rather than synchronous, and it has been applied to traffic directly: \citet{davidson2000specifying} specify truck movement as Cell-DEVS rules, and the ATLAS language \citep{wainer2006atlas} compiles city sections into Cell-DEVS cell spaces for microsimulation. Combining a cell-based spatial structure with a discrete-event engine is therefore established ground, and the present work does not claim it.
 
@@ -169,22 +166,18 @@ which states that vehicle $n$ passes position $x$ exactly $\tau$ seconds after i
 
 Lane-changing behavior is typically decomposed into mandatory lane changes (MLC), driven by route requirements such as reaching an exit, and discretionary lane changes (DLC), motivated by speed or comfort incentives \citep{zheng2014recent}. Classical models include the rule-based approach of \citet{gipps1986model}, the utility-based framework of \citet{toledo2003modeling}, and the minimizing-overall-braking-induced-by-lane-changes (MOBIL) model of \citet{kesting2007general}.
 
-In the ODCA-DES framework, lane-change decisions are modeled using logistic probability functions \citep{demirtas2026lclogistic} that capture the increasing urgency of mandatory lane changes as a vehicle approaches its destination exit. The driver process evaluates lane-change decisions asynchronously, decoupled from the cell-by-cell movement process, and lane changes are executed as diagonal resource acquisitions: the vehicle seizes the next cell in the adjacent lane. The detailed formulation is presented in Section~\ref{sec:lane_changing}.
+In the ODCA-DES framework, lane-change decisions are modeled using logistic probability functions \citep{demirtas2026lclogistic} that capture the increasing urgency of mandatory lane changes as a vehicle approaches its destination exit, and a lane change is executed as a diagonal resource acquisition, the vehicle seizing the next cell in the adjacent lane (Section~\ref{sec:lane_changing}).
 
 \subsection{Mixed Autonomous and Human-Driven Traffic}
 \label{sec:lit_mixed}
 
-The coexistence of AVs and HDVs on freeways creates a heterogeneous traffic environment with distinct behavioral characteristics. AVs typically exhibit shorter reaction times, smaller desired headways, and more predictable lane-change behavior compared to HDVs \citep{talebpour2016influence, shladover2012impacts, vanarem2006effects}. Modeling this heterogeneity requires simulation frameworks that can accommodate diverse behavioral parameter sets within the same traffic stream.
-
-The object-oriented architecture of ODCA-DES addresses this need directly: AV and HDV classes inherit from a common vehicle base class but carry different parameter sets (reaction time $\tau$, randomization probability, lane-change aggressiveness) and can implement distinct behavioral models (e.g., cooperative lane changing for AVs vs. gap-acceptance for HDVs).
+The coexistence of AVs and HDVs on freeways creates a heterogeneous traffic environment with distinct behavioral characteristics. AVs typically exhibit shorter reaction times, smaller desired headways, and more predictable lane-change behavior compared to HDVs \citep{talebpour2016influence, shladover2012impacts, vanarem2006effects}. Modeling this heterogeneity requires simulation frameworks that can accommodate diverse behavioral parameter sets within the same traffic stream; in ODCA-DES, AV and HDV classes inherit from a common vehicle base class and carry different parameter sets and behavioral models (Section~\ref{sec:integrated}).
 
 
 % ============================================================
 \section{ODCA-DES Framework}
 \label{sec:framework}
 % ============================================================
-
-This section presents the Object-Driven Cellular Automata framework within a Discrete Event Simulation environment. We describe the hybrid discretization scheme, infrastructure representation, vehicle modeling, and the decoupled driver--movement architecture.
 
 \subsection{Hybrid Discretization}
 \label{sec:discretization}
@@ -199,7 +192,7 @@ The ODCA-DES framework employs a hybrid discretization scheme that combines disc
     \item \textbf{Time:} Simulation time is continuous, advanced by the DES event scheduler from event to event. There is no global $\Delta t$; the time between consecutive events for a given vehicle is $\ell / v$, which varies continuously with speed.
 \end{itemize}
 
-This hybrid scheme preserves the spatial simplicity of CA (cells as discrete, addressable units) while removing the two most restrictive CA assumptions: integer speeds and synchronous timesteps. The discrete spatial structure provides a natural resource model (Section~\ref{sec:movement}) and simplifies lane-change gap assessment to checking adjacent cell occupancy.
+The discrete spatial structure provides a natural resource model (Section~\ref{sec:movement}) and simplifies lane-change gap assessment to checking adjacent cell occupancy.
 
 \subsection{Infrastructure Model}
 \label{sec:infrastructure}
@@ -225,19 +218,7 @@ The freeway infrastructure is modeled as a collection of interconnected objects:
 \subsection{Vehicle Model}
 \label{sec:vehicle}
 
-Each vehicle $i$ is an autonomous DES process characterized by:
-
-\begin{itemize}
-    \item \textbf{Static attributes:} vehicle type (AV or HDV), origin, destination (target off-ramp), maximum speed $v_{\max}^{(i)}$, vehicle length.
-
-    \item \textbf{Behavioral parameters:} reaction time $\tau^{(i)}$, random slowdown probability $p^{(i)}$ (HDV only), lane-change urgency parameters.
-
-    \item \textbf{Dynamic state:} current cell $c^{(i)}(t)$, current speed $v^{(i)}(t)$, current lane $j^{(i)}(t)$, leader vehicle reference.
-
-    \item \textbf{Trajectory record:} the sequence of tuples $\{(c,\, \Tarr(c, i))\}$ recording the arrival time at each cell traversed.
-\end{itemize}
-
-The vehicle object encapsulates two concurrent processes: the \emph{movement process} and the \emph{driver process}, which operate asynchronously and interact through the vehicle's state variables.
+Each vehicle $i$ is an autonomous DES process characterized by static attributes (vehicle type, AV or HDV; origin; destination, the target off-ramp; maximum speed $v_{\max}^{(i)}$; vehicle length), behavioral parameters (reaction time $\tau^{(i)}$, random slowdown probability $p^{(i)}$ for HDVs only, lane-change urgency parameters), a dynamic state (current cell $c^{(i)}(t)$, speed $v^{(i)}(t)$, lane $j^{(i)}(t)$ and leader reference) and a trajectory record, the sequence of tuples $\{(c,\, \Tarr(c, i))\}$ holding the arrival time at each cell traversed. The vehicle object encapsulates two concurrent processes: the \emph{movement process} and the \emph{driver process}, which operate asynchronously and interact through the vehicle's state variables.
 
 \subsection{Movement Process}
 \label{sec:movement}
@@ -275,7 +256,7 @@ where $\Tarr(c+2, i^{-})$ is the time the preceding vehicle arrives in cell $c+2
 
 None of these times is calculated explicitly. The simulation never evaluates Eqs.~\eqref{eq:acquisition}--\eqref{eq:arrival}: a vehicle requests, waits, seizes, crosses and releases, and the acquisition, release and arrival times are what that procedure produces.
 
-This protocol repeats for each cell until the vehicle exits the freeway or the simulation ends. The key insight is that no explicit headway-checking rule is needed: the resource contention mechanism inherently prevents a following vehicle from occupying a cell before the leader has released it, which occurs $\tau$ seconds after the leader moved on. Congestion, the slowing or stopping of vehicles, arises as a natural consequence of resource contention when request rates exceed release rates.
+This protocol repeats for each cell until the vehicle exits the freeway or the simulation ends. No explicit headway-checking rule is needed: resource contention prevents a following vehicle from occupying a cell before the leader has released it, $\tau$ seconds after the leader moved on, and congestion arises when request rates exceed release rates.
 
 \subsection{Headway Emergence from Resource Protocol}
 \label{sec:headway}
@@ -381,16 +362,16 @@ Drivers do not evaluate at a common frequency in this framework: an AV is evalua
 \end{equation}
 For the mandatory change the unit is distance, $x = \Delta x / \ell_{\text{ref}}$ with $\ell_{\text{ref}} = v_{\max} \cdot 1\,\text{s} = 5.2$\,cells, because an exit is a place and not a time: a vehicle that crawls towards its off-ramp should not attempt more changes per metre than one in free flow. For the discretionary change the unit is time, $x = \Delta t$ in seconds, because the speed advantage it responds to lasts in time; the cooldown stays a refractory period, and exposure is not accumulated through it. The conversion is exact under subdivision, $(1-P)^{(x/k) \cdot k} = (1-P)^x$, so the outcome no longer depends on how often a driver happens to be evaluated.
 
-Neither reference is a fitted quantity, and this is what fixes the lane-change parameters in Table~\ref{tab:vehicle_params}. Both references are the exposure of a free-flow driver over one second, which is the decision the curves were written for: a human driver re-evaluates about once a second ($\delta_{\text{eval}} = 1.0$\,s, Section~\ref{sec:exp_sensitivity}), and one second of free flow covers $v_{\max} \cdot 1\,\text{s} = 5.2$\,cells, so the distance unit $\ell_{\text{ref}} = 5.2$\,cells and the time unit of one second express the same thing, one free-flow driver-second. Read that way, $k = 8.0$, $r_0 = 0.3$, $k_d = 3.0$ and $\Delta v_0 = 1.0$\,cells/s state the chance that a driver acts at one such decision: a free-flow HDV evaluating once per second sees $q = P$, while a driver in congestion, woken far more often by its neighbours, accumulates the same exposure over the same distance or time rather than more attempts. The choice of reference is therefore part of what the four numbers mean and not a free tuning knob: moving to a reference $c$ times longer leaves behaviour unchanged only if every probability is transformed as $1 - P' = (1 - P)^{c}$.
+Neither reference is a fitted quantity, and this is what fixes the lane-change parameters in Table~\ref{tab:vehicle_params}. Both references are the exposure of a free-flow driver over one second, the decision the curves were written for: a human driver re-evaluates about once a second ($\delta_{\text{eval}} = 1.0$\,s, Section~\ref{sec:exp_sensitivity}), and one second of free flow covers $v_{\max} \cdot 1\,\text{s} = 5.2$\,cells, so the distance unit $\ell_{\text{ref}} = 5.2$\,cells and the time unit of one second express the same thing, one free-flow driver-second. Read that way, $k = 8.0$, $r_0 = 0.3$, $k_d = 3.0$ and $\Delta v_0 = 1.0$\,cells/s state the chance that a driver acts at one such decision: a free-flow HDV evaluating once per second sees $q = P$, while a driver in congestion, woken far more often by its neighbours, accumulates the same exposure rather than more attempts. The reference is therefore part of what the four numbers mean, not a free tuning knob: a reference $c$ times longer leaves behaviour unchanged only if every probability is transformed as $1 - P' = (1 - P)^{c}$.
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=\textwidth]{../figures/fig_lc_logistic.pdf}
+    \includegraphics[width=0.78\textwidth]{../figures/fig_lc_logistic.pdf}
     \caption{Lane-change logistic probabilities. (a)~MLC probability as a function of the remaining distance ratio $r$ for different numbers of required lane changes $n = n_{\text{LC}}$ (Eq.~\ref{eq:mlc_logistic}). A single lane change ($n=1$) triggers action close to the exit, while $n=3$ induces merging much earlier. (b)~DLC probability as a function of the speed advantage $\Delta v$ for HDVs. Centrally controlled AVs do not perform discretionary lane changes.}
     \label{fig:lc_logistic}
 \end{figure}
 
-Figure~\ref{fig:lc_logistic}a illustrates how the logistic MLC model captures escalating urgency. A vehicle needing only one lane change can afford to wait until the exit is nearby ($r \approx 0.3$), whereas a vehicle requiring three lane changes begins maneuvering when roughly 90\% of its trip remains. Figure~\ref{fig:lc_logistic}b shows the HDV discretionary lane-change probability: drivers require a speed advantage of roughly 27~km/h before the lane-change probability reaches 0.5. AVs do not perform discretionary lane changes; under central control, lane changes are executed only when mandatory (blockage avoidance or destination approach), eliminating the merge turbulence that opportunistic lane-seeking creates in mixed traffic.
+Figure~\ref{fig:lc_logistic}a shows the escalating urgency: a vehicle needing one lane change waits until the exit is nearby ($r \approx 0.3$), whereas one requiring three begins maneuvering when roughly 90\% of its trip remains. In Figure~\ref{fig:lc_logistic}b, HDV drivers require a speed advantage of roughly 27~km/h before the discretionary lane-change probability reaches 0.5.
 
 \paragraph{Lane-Change Safety Assessment}
 Before executing a lane change, the driver evaluates the safety of the target lane by checking gaps to the nearest leader and follower in that lane. Rather than using fixed safety gaps, the framework employs speed-dependent gaps based on the closing speed between the lane-changing vehicle and its potential neighbors:
@@ -412,48 +393,12 @@ Vehicles that have been waiting behind a blockage receive elevated priority for 
 \subsection{Integrated Framework}
 \label{sec:integrated}
 
-The ODCA-DES framework integrates the above components through a dual control architecture that distinguishes between human-driven and autonomous vehicles.
-
-\subsubsection{Decentralized Control: Human-Driven Vehicles}
-
-Each HDV, upon entering the freeway, spawns two concurrent processes:
-
-\begin{enumerate}
-    \item The \textbf{movement process} executes the cell-by-cell request--wait--seize--delay--release cycle (Section~\ref{sec:movement}), using the current speed set by the driver process.
-
-    \item The \textbf{driver process} re-evaluates speed and direction (Section~\ref{sec:driver}), updating the vehicle's behavioral state. Re-evaluations are triggered either by the expiration of a maximum action interval $\delta_{\text{eval}}$ or by wake-up callbacks from neighboring vehicles' movements, whichever occurs first.
-\end{enumerate}
-
-These two processes communicate through shared vehicle state: the driver process writes the desired speed and lane-change intention; the movement process reads these values at each cell transition.
-
-\subsubsection{Centralized Control: Autonomous Vehicles}
-\label{sec:av_controller}
-
-AVs do not run individual driver processes. Instead, a \textbf{central AV controller}, a single SimPy process, evaluates speed and direction for all active AVs at a fixed update interval, the $\delta_{\text{eval}}$ of Table~\ref{tab:vehicle_params}. At each controller cycle, the controller iterates over all active AVs and executes the same car-following logic used by HDVs, but with AV-specific parameters ($\tau_{\text{AV}}$, zero slowdown probability, tighter safety gaps). AVs perform only mandatory lane changes (blockage avoidance, destination approach); discretionary lane changes are disabled. Under central coordination, speed-seeking lane changes are unnecessary, because the controller optimizes longitudinal behavior directly, and their absence eliminates the merge turbulence that arises when individually optimizing vehicles compete for gaps in adjacent lanes.
-
-This architecture reflects the connected nature of autonomous vehicles: rather than each AV independently perceiving and reacting to its local environment, a shared controller with access to all AV states coordinates their behavior. The movement process remains per-vehicle: each AV still independently acquires and releases cell resources through the request--wait--seize--delay--release protocol.
-
-The centralized architecture offers two advantages:
-\begin{itemize}
-    \item \textbf{Computational efficiency.} A single controller process generating one SimPy event per update cycle replaces $N_{\text{AV}}$ independent processes, each generating their own events. This reduces context-switching overhead from $O(N_{\text{AV}})$ to $O(1)$ events per controller cycle.
-    \item \textbf{Extensibility.} The controller provides a natural integration point for cooperative AV behaviors (platooning, coordinated merging, and anticipatory speed adjustments) that require global knowledge of the AV fleet state.
-\end{itemize}
-
-\subsubsection{Communication Through Shared State}
-
-In both control modes, behavioral decisions (speed, direction) are communicated to the movement process through shared vehicle state variables. The decoupling ensures that:
-
-\begin{itemize}
-    \item A vehicle in free flow with no nearby interactions generates minimal events (one seize--release pair per cell, plus periodic driver or controller re-evaluations). Even this can be reduced further, since a vehicle with no one near it need not seize, cross and release every cell one at a time; Section~\ref{sec:future} lists it as future work.
-    \item A vehicle in congestion generates events driven by resource contention, with speed adjustments in response to changing gaps.
-    \item The movement engine is agnostic to the control mode: it consumes the same state interface regardless of whether decisions originate from a per-vehicle driver process or the central controller.
-\end{itemize}
-
-Figure~\ref{fig:architecture} illustrates the overall architecture.
+The ODCA-DES framework integrates the above components through a dual control architecture that distinguishes between human-driven and autonomous vehicles (Figure~\ref{fig:architecture}).
 
 \begin{figure}[ht]
     \centering
     \begin{tikzpicture}[
+        scale=0.85, transform shape,
         box/.style={draw, rounded corners=3pt, minimum width=2.2cm, minimum height=0.9cm,
                      align=center, font=\small},
         bigbox/.style={draw, rounded corners=5pt, inner sep=8pt, dashed, thick},
@@ -506,43 +451,32 @@ Figure~\ref{fig:architecture} illustrates the overall architecture.
     \label{fig:architecture}
 \end{figure}
 
+\paragraph{Decentralized control: human-driven vehicles}
+Each HDV, upon entering the freeway, spawns two concurrent processes: the movement process executes the cell-by-cell request--wait--seize--delay--release cycle (Section~\ref{sec:movement}) at the speed set by the driver process, and the driver process re-evaluates speed and direction (Section~\ref{sec:driver}) when the action interval $\delta_{\text{eval}}$ expires or a neighbour's movement wakes it, whichever occurs first. The two communicate through shared vehicle state: the driver process writes the desired speed and lane-change intention, and the movement process reads them at each cell transition.
+
+\paragraph{Centralized control: autonomous vehicles}
+\label{sec:av_controller}
+AVs do not run individual driver processes. Instead, a \textbf{central AV controller}, a single SimPy process, evaluates speed and direction for all active AVs at a fixed update interval, the $\delta_{\text{eval}}$ of Table~\ref{tab:vehicle_params}. At each controller cycle, the controller iterates over all active AVs and executes the same car-following logic used by HDVs, but with AV-specific parameters ($\tau_{\text{AV}}$, zero slowdown probability, tighter safety gaps). AVs perform only mandatory lane changes (blockage avoidance, destination approach); discretionary lane changes are disabled. Under central coordination, speed-seeking lane changes are unnecessary, because the controller optimizes longitudinal behavior directly, and their absence eliminates the merge turbulence that arises when individually optimizing vehicles compete for gaps in adjacent lanes. This architecture reflects the connected nature of autonomous vehicles: a shared controller with access to all AV states coordinates their behavior, one SimPy event per cycle in place of $N_{\text{AV}}$ driver processes, and it is the natural integration point for cooperative behaviors (platooning, coordinated merging) that need the state of the whole fleet. The movement process remains per-vehicle: each AV still independently acquires and releases cell resources through the request--wait--seize--delay--release protocol, and the movement engine consumes the same state interface whether the decisions come from a driver process or from the controller.
+
 
 % ============================================================
 \section{Analytical Properties}
 \label{sec:analytical}
 % ============================================================
 
-This section establishes key analytical properties of the ODCA-DES framework, demonstrating its consistency with established traffic flow theory.
-
 \subsection{Trajectory Function and Newell's Coordinates}
 \label{sec:trajectory_function}
 
 The simulation output is a collection of passage-time records $\Tarr(c, i)$ for each vehicle $i$ at each cell $c$. This is precisely the $T(x, n)$ coordinate system described by \citet{newell1993simplified}, where $x$ corresponds to the cell position $c \cdot \ell$ and $n$ corresponds to the vehicle index.
 
-From the passage-time data, all standard traffic flow variables can be derived without spatial or temporal aggregation:
-
-\begin{itemize}
-    \item \textbf{Speed} at cell $c$ for vehicle $i$:
-    \begin{equation}
-        v_i(c) = \frac{\ell}{\Tarr(c+1, i) - \Tarr(c, i)}
-        \label{eq:speed_from_T}
-    \end{equation}
-    Note that this is the travel speed (including any waiting time), not the running speed.
-
-    \item \textbf{Headway} at cell $c$ between consecutive vehicles:
-    \begin{equation}
-        h(c) = \Tarr(c, i) - \Tarr(c, i-1)
-        \label{eq:headway_from_T}
-    \end{equation}
-
-    \item \textbf{Flow} at cell $c$:
-    \begin{equation}
-        q(c) = \frac{1}{h(c)}
-        \label{eq:flow_from_T}
-    \end{equation}
-
-    \item \textbf{Cumulative count} $N(t, x)$ can be constructed by counting arrivals at position $x$ up to time $t$, connecting to the LWR theory \citep{lighthill1955kinematic, richards1956shock} and its variational formulation \citep{daganzo2005variational}.
-\end{itemize}
+From the passage-time data, all standard traffic flow variables can be derived without spatial or temporal aggregation: the speed of vehicle $i$ at cell $c$, the headway between consecutive vehicles at cell $c$ and the flow there are
+\begin{equation}
+    v_i(c) = \frac{\ell}{\Tarr(c+1, i) - \Tarr(c, i)}, \qquad
+    h(c) = \Tarr(c, i) - \Tarr(c, i-1), \qquad
+    q(c) = \frac{1}{h(c)},
+    \label{eq:speed_from_T}
+\end{equation}
+where the speed is the travel speed (including any waiting time), not the running speed. The cumulative count $N(t, x)$ follows by counting arrivals at position $x$ up to time $t$, connecting to the LWR theory \citep{lighthill1955kinematic, richards1956shock} and its variational formulation \citep{daganzo2005variational}.
 
 \subsection{Fundamental Diagram Derivation}
 \label{sec:fd_derivation}
@@ -551,57 +485,27 @@ We derive the steady-state fundamental diagram (FD) implied by the ODCA-DES fram
 
 \subsubsection{Free-Flow Regime}
 
-In the absence of resource contention, each vehicle travels at its active maximum speed $\hat{v}^{(i)}(c)$ (Eq.~\ref{eq:free_flow_speed}). The derivation below treats a homogeneous stream on a uniform road, where every vehicle has the same maximum speed and every cell the same posted limit, so that $\hat{v}^{(i)}(c)$ is one scalar for the whole segment, the free-flow speed $v_f$; the free-flow speed of traffic flow theory is the special case of the active maximum speed in which vehicles and road are uniform. The travel time per cell is $\ell / v_f$, and consecutive cells are acquired without waiting. The density of a single-lane stream of vehicles all traveling at $v_f$ with headway $h$ is:
+In the absence of resource contention, each vehicle travels at its active maximum speed $\hat{v}^{(i)}(c)$ (Eq.~\ref{eq:free_flow_speed}). The derivation below treats a homogeneous stream on a uniform road, where every vehicle has the same maximum speed and every cell the same posted limit, so that $\hat{v}^{(i)}(c)$ is one scalar for the whole segment, the free-flow speed $v_f$; the free-flow speed of traffic flow theory is the special case of the active maximum speed in which vehicles and road are uniform. The travel time per cell is $\ell / v_f$, and consecutive cells are acquired without waiting. For low densities where the headway exceeds the minimum $\tau + \ell / v_f$, vehicles are unconstrained and all travel at $v_f$, so flow increases linearly with density:
 \begin{equation}
-    k = \frac{1}{v_f \cdot h} = \frac{1}{v_f \cdot (\tau + \ell / v_f)} = \frac{1}{v_f \tau + \ell}
-    \label{eq:density_freeflow}
-\end{equation}
-and the flow is:
-\begin{equation}
-    q = k \cdot v_f = \frac{v_f}{v_f \tau + \ell}
-    \label{eq:flow_freeflow}
-\end{equation}
-
-For low densities where $h > \tau + \ell / v_f$ (i.e., inter-vehicle gaps exceed the minimum headway), vehicles are unconstrained and all travel at $v_f$. In this regime, flow increases linearly with density:
-\begin{equation}
-    q = k \cdot v_f, \qquad 0 \leq k \leq k_c
+    q = k \cdot v_f, \qquad 0 \leq k \leq k_c,
     \label{eq:fd_freeflow}
 \end{equation}
-where the critical density $k_c$ corresponds to the maximum flow:
+up to the critical density $k_c$, the density of a stream traveling at $v_f$ with the minimum headway:
 \begin{equation}
-    k_c = \frac{1}{v_f \tau + \ell}
+    k_c = \frac{1}{v_f \cdot (\tau + \ell / v_f)} = \frac{1}{v_f \tau + \ell}
     \label{eq:critical_density}
 \end{equation}
 
 \subsubsection{Congested Regime}
 
-When a vehicle encounters an occupied cell, it waits until the predecessor releases it. In steady-state car following at speed $v < v_f$, the headway is $h = \tau + \ell / v$ (Eq.~\ref{eq:headway}), and the spacing (in cells) is:
+When a vehicle encounters an occupied cell, it waits until the predecessor releases it. In steady-state car following at speed $v < v_f$, the headway is $h = \tau + \ell / v$ (Eq.~\ref{eq:headway}), the spacing (in cells) is $s = v \cdot h = v\tau + \ell$, and the density $k = 1/s$ gives $v = (1 - k\ell)/(k\tau)$. The flow in the congested regime is therefore
 \begin{equation}
-    s = v \cdot h = v\tau + \ell
-    \label{eq:spacing_congested}
-\end{equation}
-
-The density is $k = 1/s = 1/(v\tau + \ell)$, giving:
-\begin{equation}
-    v = \frac{1 - k\ell}{k\tau} = \frac{1}{k\tau} - \frac{\ell}{\tau}
-    \label{eq:speed_density_congested}
-\end{equation}
-
-The flow in the congested regime is:
-\begin{equation}
-    q = k \cdot v = \frac{1}{\tau} - \frac{k\ell}{\tau} = \frac{1}{\tau}\left(1 - k\ell\right)
+    q = k \cdot v = \frac{1}{\tau}\left(1 - k\ell\right),
     \label{eq:flow_congested}
 \end{equation}
-
-This is a linear function of density with slope $-\ell/\tau$, which is precisely the backward wave speed $w$:
+a linear function of density whose slope $w = -\ell/\tau$ is precisely the backward wave speed. The jam density (when $v = 0$) is
 \begin{equation}
-    w = -\frac{\ell}{\tau}
-    \label{eq:wave_speed}
-\end{equation}
-
-The jam density (when $v = 0$) is:
-\begin{equation}
-    k_j = \frac{1}{\ell} = \frac{1}{d}
+    k_j = \frac{1}{\ell} = \frac{1}{d},
     \label{eq:jam_density}
 \end{equation}
 corresponding to one vehicle per cell with zero speed, exactly the physical constraint imposed by the single-occupancy cell resource. The second equality is the identity $d = \ell$ of Section~\ref{sec:discretization}: the jam density of Newell's model, one vehicle per jam spacing, is one vehicle per cell.
@@ -610,7 +514,7 @@ corresponding to one vehicle per cell with zero speed, exactly the physical cons
 
 The capacity (maximum flow) occurs at the critical density $k_c$, where the free-flow and congested branches meet:
 \begin{equation}
-    q_{\max} = \frac{v_f}{v_f \tau + \ell}
+    q_{\max} = k_c \, v_f = \frac{v_f}{v_f \tau + \ell}
     \label{eq:capacity}
 \end{equation}
 
@@ -627,12 +531,7 @@ This triangular FD, a two-regime piecewise-linear relationship first motivated b
 
 \subsubsection{Heterogeneous Traffic}
 
-When multiple vehicle types share the same lane, each type contributes its own headway parameters ($\tau$, $d$). In a mixed AV/HDV stream, a follower behind a leader produces headway:
-\begin{equation}
-    h = \tau_{\text{leader}} + \frac{\ell}{v}
-    \label{eq:mixed_headway}
-\end{equation}
-Note that the headway depends on the \emph{leader's} release delay $\tau_{\text{leader}}$, since it is the leader's delayed release that governs when the follower can acquire the cell. In a stream with AV fraction $\alpha$, the expected headway is:
+When multiple vehicle types share the same lane, each type contributes its own headway parameters ($\tau$, $d$). In a mixed AV/HDV stream, a follower behind a leader produces the headway $h = \tau_{\text{leader}} + \ell/v$, which depends on the \emph{leader's} release delay $\tau_{\text{leader}}$, since it is the leader's delayed release that governs when the follower can acquire the cell. In a stream with AV fraction $\alpha$, the expected headway is:
 \begin{equation}
     \bar{h}(v) = \left[\alpha \tau_{\text{AV}} + (1-\alpha)\tau_{\text{HDV}}\right] + \frac{\ell}{v}
     \label{eq:mixed_avg_headway}
@@ -649,124 +548,33 @@ This provides a closed-form expression for the capacity benefit of AV penetratio
 \subsection{Comparison with Synchronous Cellular Automata}
 \label{sec:ca_comparison}
 
-To clarify the distinctions between the ODCA-DES framework and classical CA models, we present a detailed comparison along three dimensions: speed representation, update synchronization, and conflict resolution. We then illustrate these differences through a worked example.
+To clarify the distinctions between the ODCA-DES framework and classical CA models, we compare them along three dimensions: speed representation, update synchronization, and conflict resolution.
 
 Figure~\ref{fig:paradigm} shows what the two paradigms represent differently, on the same eight vehicles on the same road, both models deterministic so that only the representation differs. The platoon starts at rest at the free-flow spacing, accelerates, meets a posted zone of 21 cells where the limit is 2\,cells/s (54\,km/h), and accelerates again once it is past; every follower repeats the leader's move a little later and a little further upstream, which is the shape any car-following model must produce. In panel~(a) the NaSch platoon exists only at whole seconds and only at whole cells: the lead vehicle is at cell~64 at $t = 2$\,s and at cell~67 at $t = 3$\,s, and the model says nothing about where it was in between, because there is no in between. In panel~(b) the same platoon under ODCA-DES has a mark wherever a vehicle entered a cell, and those instants are whatever the crossing times make them: of the 1{,}328 cell entries in the window, 14 fall on a whole second. The space axis is identical in both, which is the point of keeping the cell: ODCA-DES relaxes the time axis and the speed value, not the spatial discretisation that makes a CA cheap. Panel~(c) follows the last vehicle, the one the zone holds longest. The NaSch speed climbs through the integers 0, 1, 2, 3, 4, 5 and can hold no value between them, so both the approach to the zone and the departure from it are whole-cell steps; the ODCA-DES speed takes 19 distinct values between 1.86 and 5.20\,cells/s, slides down through them as the gap to the vehicle ahead closes, holds the posted 2.00\,cells/s exactly through all 21 cells of the zone, and returns to the 5.2\,cells/s (140\,km/h) of Table~\ref{tab:vehicle_params}, a speed an integer-cell-per-second model cannot express at all: its nearest representable free-flow speeds are 5\,cells/s (135\,km/h) and 6\,cells/s (162\,km/h). The return is a single step rather than a ramp, and the asymmetry is worth naming: the approach to the zone is gradual because the vehicle ahead constrains it through Eq.~\ref{eq:newell_cf}, while nothing constrains a vehicle whose road is clear. Both models are first order, with speed a function of spacing and no vehicle-dynamics layer, so neither bounds acceleration. Bounding it on its own would not refine that: the same spacing rule already prescribes decelerations of up to 1.5\,cells/s$^2$ (11.3\,m/s$^2$) where a free-flowing vehicle meets a standing queue nine cells ahead, so a vehicle held to a plausible acceleration limit but not a braking one would not describe a car. A model with acceleration on both branches means a second-order car-following law in place of Eq.~\ref{eq:newell_cf}, which is outside the scope of this paper.
 
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=\textwidth]{../figures/fig_paradigm_comparison.pdf}
-    \caption{What the two paradigms represent, on the same eight vehicles through the same posted speed-limit zone (shaded, 21 cells at 2\,cells/s), both models deterministic (no random slowdown, no driver heterogeneity). The platoon accelerates, slows at the zone and accelerates again, and each follower repeats the move behind the one ahead. (a)~NaSch: a red mark is a position, and there is one per vehicle per whole second, each a whole number of cells ahead of the last. (b)~ODCA-DES: a red mark is a cell entry, and it occurs at whatever instant the crossing takes; 14 of the 1{,}328 entries shown fall on a whole second. The cell axis is the same in both. (c)~The speed of the last vehicle: NaSch steps through the integers 0 to 5\,cells/s, while ODCA-DES passes through 19 distinct values between 1.86 and 5.20, holds the posted 2.00 exactly, and returns to the 5.2\,cells/s that the integer model has no way to name.}
+    \caption{What the two paradigms represent, on the same eight vehicles through the same posted speed-limit zone (shaded, 21 cells at 2\,cells/s), both models deterministic. (a)~NaSch: a red mark is a position, one per vehicle per whole second, each a whole number of cells ahead of the last. (b)~ODCA-DES: a red mark is a cell entry, at whatever instant the crossing takes; 14 of the 1{,}328 entries shown fall on a whole second. (c)~The speed of the last vehicle: NaSch steps through the integers 0 to 5\,cells/s, while ODCA-DES passes through 19 distinct values between 1.86 and 5.20, holds the posted 2.00 exactly, and returns to the 5.2\,cells/s that the integer model cannot name.}
     \label{fig:paradigm}
 \end{figure}
 
-\subsubsection{Speed Representation}
+\subsubsection{Speed Representation, Update Synchronization and Conflict Resolution}
 \label{sec:speed_representation}
 
-In the NaSch model \citep{nagel1992cellular}, vehicle speed is an integer $v \in \{0, 1, \ldots, v_{\max}\}$ representing cells per timestep. This discretization produces a stepped fundamental diagram: flow can only take values corresponding to integer speed--density combinations, creating artifacts particularly at low densities where vehicles oscillate between adjacent integer speeds rather than settling at a continuous equilibrium.
+In the NaSch model \citep{nagel1992cellular}, vehicle speed is an integer $v \in \{0, 1, \ldots, v_{\max}\}$ representing cells per timestep. This discretization produces a stepped fundamental diagram: flow can only take values corresponding to integer speed--density combinations, creating artifacts particularly at low densities where vehicles oscillate between adjacent integer speeds rather than settling at a continuous equilibrium. In ODCA-DES, speed is continuous-valued, $v^{(i)} \in [0, \hat{v}^{(i)}(c)]$, up to the active maximum speed of Eq.~\eqref{eq:free_flow_speed}; the travel time per cell is $\ell/v$, which takes any positive real value, and the DES event scheduler handles these continuous inter-event times exactly, producing smooth speed distributions and a continuous fundamental diagram.
 
-In ODCA-DES, speed is continuous-valued, $v^{(i)} \in [0, \hat{v}^{(i)}(c)]$, up to the active maximum speed of Eq.~\eqref{eq:free_flow_speed}. The travel time per cell is $\ell/v$, which takes any positive real value. The DES event scheduler handles these continuous inter-event times exactly, producing smooth speed distributions and a continuous fundamental diagram without discretization artifacts.
+The NaSch model updates all vehicles simultaneously in four sequential sub-steps (acceleration, deceleration, randomization, movement) applied globally at each timestep. This parallel update introduces two artifacts: two vehicles approaching each other ``see'' each other's previous-timestep positions, not their current positions, and every vehicle is updated at the same frequency whatever its local traffic context, so a vehicle in free flow with no neighbour receives the same computational attention as one in a dense platoon. In ODCA-DES, each vehicle evolves on its own event timeline: its next event is scheduled from its current speed and resource availability, not from a global clock, and two vehicles interact only when they compete for the same cell resource, which concentrates computation where interactions occur.
 
-\subsubsection{Update Synchronization}
+In the NaSch model, conflicts are resolved by explicit rules: the deceleration step checks whether the gap to the leader is less than the current speed and, if so, reduces the speed to match the gap, which requires careful ordering of the sub-steps. In ODCA-DES, a vehicle requesting an occupied cell simply waits: its process is suspended by the DES scheduler until the resource becomes available, no gap is checked, and the deceleration emerges because the waiting time lengthens the effective travel time between cells. The mechanism is deadlock-free (vehicles move in one direction, so circular resource dependencies cannot arise), order-preserving (requests of equal priority are served first come first served, maintaining vehicle order within a lane) and physically consistent (the waiting time is exactly the time the predecessor occupies the cell, through the delayed release, so the headway is that of the car-following model). It is also prioritisable: because a request carries a priority value, the same mechanism can serve some vehicles ahead of others waiting for the same cell without any new rule. The model uses it for vehicles that have waited long behind a blockage (Section~\ref{sec:lane_changing}); special vehicles such as ambulances could be given priority the same way.
 
-The NaSch model updates all vehicles simultaneously in four sequential sub-steps (acceleration, deceleration, randomization, movement) applied globally at each timestep. This parallel update introduces two artifacts:
-\begin{enumerate}
-    \item \textbf{Symmetry in interactions:} Two vehicles approaching each other effectively ``see'' each other's previous-timestep positions, not their current positions. This creates artificial simultaneity in conflict resolution.
-    \item \textbf{Uniform temporal resolution:} All vehicles, regardless of their local traffic context, are updated at the same frequency. A vehicle in free flow with no nearby neighbors receives the same computational attention as a vehicle in a dense platoon.
-\end{enumerate}
-
-In ODCA-DES, each vehicle evolves on its own event timeline. A vehicle's next event is scheduled based on its current speed and resource availability, not a global clock. Two vehicles interact only when they compete for the same cell resource, and the interaction is resolved in real time through the DES event calendar. This naturally concentrates computation where interactions occur.
-
-\subsubsection{Conflict Resolution}
-
-In the NaSch model, conflicts are resolved by explicit rules. The deceleration step checks whether the gap to the leader (measured in cells) is less than the current speed; if so, the speed is reduced to match the gap. This rule-based approach requires careful ordering of sub-steps to avoid inconsistencies.
-
-In ODCA-DES, conflicts are resolved by the resource contention mechanism. A vehicle requesting an occupied cell simply waits: its process is suspended by the DES scheduler until the resource becomes available. No explicit gap-checking is performed. The deceleration effect emerges because the waiting time increases the effective travel time between cells, reducing the measured travel speed. This mechanism is:
-\begin{itemize}
-    \item \textbf{Deadlock-free:} Vehicles move in one direction, so circular resource dependencies cannot arise.
-    \item \textbf{Order-preserving:} The priority resource serves requests of equal priority first come first served, maintaining vehicle ordering within a lane.
-    \item \textbf{Physically consistent:} The waiting time exactly corresponds to the time the predecessor physically occupies the cell (via the delayed release), so the resulting headway is consistent with the car-following model.
-    \item \textbf{Prioritisable:} Because a request carries a priority value, the same mechanism can serve some vehicles ahead of others waiting for the same cell without any new rule. The model uses it for vehicles that have waited long behind a blockage (Section~\ref{sec:lane_changing}); special vehicles such as ambulances could be given priority the same way.
-\end{itemize}
-
-\subsubsection{Illustrative Example}
-
-Consider three vehicles ($A$, $B$, $C$) on a single-lane road with cells indexed $1, 2, \ldots, 10$; a vehicle leaves the road on arriving at cell~10 and releases that cell $\tau$ later. At time $t=0$: vehicle $A$ is at cell~8 with speed $v_A = 2\;\text{cells/s}$, vehicle $B$ is at cell~5 with speed $v_B = 3\;\text{cells/s}$, and vehicle $C$ is at cell~1 with speed $v_C = 3\;\text{cells/s}$. Parameters: $\tau = 1\;\text{s}$, $\ell = 1\;\text{cell}$. Both evolutions below, and Figure~\ref{fig:example_trajectories}, are computed from the rules as stated.
-
-\paragraph{NaSch evolution ($\Delta t = 1\;\text{s}$, $v_{\max} = 3$)}
-At each timestep, all vehicles simultaneously execute: (1) accelerate by~1 (up to $v_{\max}$), (2) decelerate to the number of empty cells ahead if that gap is smaller than the speed, (3) randomize, (4) move. Random slowdown is switched off ($p = 0$) so that the example is deterministic. Table~\ref{tab:nasch_example} traces the resulting state evolution.
-
-\begin{table}[ht]
-\centering
-\caption{NaSch synchronous update for three vehicles. Speeds are integers; all updates occur simultaneously at each timestep. $^*$Deceleration applied due to gap constraint.}
-\label{tab:nasch_example}
-\begin{tabular}{@{}ccccccc@{}}
-\toprule
-$t$ & \multicolumn{2}{c}{Vehicle $A$} & \multicolumn{2}{c}{Vehicle $B$} & \multicolumn{2}{c}{Vehicle $C$} \\
-\cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
- & cell & $v$ & cell & $v$ & cell & $v$ \\
-\midrule
-0 & 8 & 2 & 5 & 3 & 1 & 3 \\
-1 & exit & -- & 7 & 2$^*$ & 4 & 3 \\
-2 & -- & -- & 10 & 3 & 6 & 2$^*$ \\
-3 & -- & -- & exit & -- & 9 & 3 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{figure}[ht]
-    \centering
-    \includegraphics[width=0.85\textwidth]{../figures/fig_example_trajectories.pdf}
-    \caption{The three-vehicle example in space and time. (a)~NaSch: positions exist only at whole seconds and jump by whole cells (Table~\ref{tab:nasch_example}). (b)~ODCA-DES: a mark is the arrival in a cell (Table~\ref{tab:odca_example}); a thick pale segment is a wait between requesting the next cell and seizing it, while the vehicle ahead still holds it.}
-    \label{fig:example_trajectories}
-\end{figure}
-
-At $t=1$, vehicle $B$ slows to 2\,cells/s and stops at cell~7 because it sees $A$ at cell~8, $A$'s position at $t=0$, although $A$ leaves the road in the same update: under the synchronous update every vehicle reacts to the state of the previous step. At $t=2$, $C$ is held back in the same way by $B$'s position at $t=1$. Speed adjustments are abrupt (integer steps), and the gap-checking rule must be carefully ordered to avoid collisions.
-
-\paragraph{ODCA-DES evolution}
-Each vehicle follows the protocol of Section~\ref{sec:movement} on its own timeline. At $t=0$ each requests its next cell and, the cell being free, seizes it at once: $A$ seizes cell~9, $B$ cell~6 and $C$ cell~2. Each then crosses into it in $\ell/v$ seconds, 0.5\,s for $A$ and 0.333\,s for $B$ and $C$. Events are processed in chronological order, as shown in Table~\ref{tab:odca_example}.
-
-\begin{table}[ht]
-\centering
-\caption{ODCA-DES event sequence for three vehicles up to $t = 1.5$\,s. Times are continuous; events are processed in chronological order. A vehicle requests its next cell as soon as it arrives in a cell, and advances independently until resource contention occurs.}
-\label{tab:odca_example}
-\begin{tabular}{@{}clll@{}}
-\toprule
-Time (s) & Event & Vehicle & Notes \\
-\midrule
-0.000 & Acquire cells 9, 6, 2 & $A,B,C$ & $A$@8, $B$@5, $C$@1; all free \\
-0.333 & Arrive cell 6, acquire 7 & $B$ & Free \\
-0.333 & Arrive cell 2, acquire 3 & $C$ & Free \\
-0.500 & Arrive cell 9, acquire 10 & $A$ & Free \\
-0.667 & Arrive cell 7, request 8 & $B$ & \textbf{Wait}: $A$ holds cell 8 until $t=1.0$ \\
-0.667 & Arrive cell 3, acquire 4 & $C$ & Free \\
-1.000 & Release cell 8 & $A$ & Delayed release: $\Tacq(9,A) + \tau = 0 + 1.0$ \\
-1.000 & Acquire cell 8 & $B$ & Resource freed; $B$ seizes \\
-1.000 & Release cell 5 & $B$ & $\Tacq(6,B) + \tau = 0 + 1.0$ \\
-1.000 & Arrive cell 4, acquire 5 & $C$ & Released by $B$ at $t = 1.0$ \\
-1.000 & Arrive cell 10, leave road & $A$ & Holds cell 10 until $t = 2.0$ \\
-1.333 & Arrive cell 8, request 9 & $B$ & \textbf{Wait}: $A$ holds cell 9 until $t=1.5$ \\
-1.333 & Arrive cell 5, acquire 6 & $C$ & Released by $B$ at $t = 1.333$ \\
-1.500 & Release cell 9 & $A$ & $\Tacq(10,A) + \tau = 0.5 + 1.0$ \\
-1.500 & Acquire cell 9 & $B$ & Resource freed; $B$ seizes \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-Several key differences are visible:
-\begin{enumerate}
-    \item \textbf{Continuous timing:} Events occur at $t = 0.333, 0.500, 0.667, \ldots$ rather than at integer timesteps, reflecting the continuous speeds.
-    \item \textbf{Asynchronous interaction:} Each vehicle generates events on its own timeline without waiting for a global clock tick, and interacts only with the vehicle directly ahead, through the cells that vehicle releases: $C$ never waits for $A$, and waits for $B$ only from cell~7 on (Figure~\ref{fig:example_trajectories}b).
-    \item \textbf{Resource-mediated conflict:} Vehicle $B$ does not ``check its gap'' to $A$. Instead, it requests cell~8, finds it occupied, and waits. The delay emerges from $A$'s release schedule, not from an explicit deceleration rule.
-    \item \textbf{Headway emergence:} $B$ acquires cell~8 at $t = 1.0$, exactly $\tau = 1.0$\,s after $A$ acquired cell~9 at $t = 0$, and arrives in it at $t = 1.333$, which is $\tau + \ell/v_B$ after $A$ was there at $t = 0$. The headway $h = \tau + \ell/v$ of Eq.~\eqref{eq:headway} is produced by the resource protocol without any headway-enforcement rule.
-\end{enumerate}
-
-Table~\ref{tab:comparison_summary} summarizes the structural differences between the two frameworks.
+Table~\ref{tab:comparison_summary} summarizes the structural differences between the two frameworks. Section~S1 of the supplement traces three vehicles under both update schemes, event by event and in space and time: under the synchronous update a follower reacts to the state of the previous step, while under ODCA-DES the follower acquires the cell its leader vacates exactly $\tau$ after the leader acquired the next one, and the headway $h = \tau + \ell/v$ of Eq.~\eqref{eq:headway} appears with no headway-enforcement rule.
 
 \begin{table}[ht]
 \centering
 \caption{Structural comparison of the NaSch CA model and the ODCA-DES framework.}
 \label{tab:comparison_summary}
+\small
 \begin{tabular}{@{}lll@{}}
 \toprule
 Dimension & NaSch CA & ODCA-DES \\
@@ -789,25 +597,16 @@ Heterogeneity & Difficult (same update cycle) & Natural (per-vehicle parameters)
 \label{sec:experiments}
 % ============================================================
 
-This section presents computational experiments designed to validate the analytical properties derived in Section~\ref{sec:analytical} and demonstrate the framework's capabilities for modeling heterogeneous multi-lane freeway traffic. All experiments are implemented using the ODCA-DES framework built on SimPy \citep{simpy2023} in Python~3.13. Random number generation uses NumPy's \texttt{SeedSequence} to produce independent per-source streams.
+This section presents computational experiments designed to validate the analytical properties derived in Section~\ref{sec:analytical} and demonstrate the framework's capabilities for modeling heterogeneous multi-lane freeway traffic.
 
 \subsection{Experimental Setup}
 \label{sec:exp_setup}
 
 \subsubsection{Network Configuration}
 
-The test network is a four-lane unidirectional freeway segment of length $L = 6\;\text{km}$ (800 cells at $\ell = 7.5\;\text{m}$ per cell). Lanes are indexed from 1 (rightmost) to 4 (leftmost). The network includes:
-\begin{itemize}
-    \item \textbf{On-ramp 1:} at cell 100 (750\,m from the start), merging into lane~1.
-    \item \textbf{On-ramp 2:} at cell 400 (3.0\,km from the start), merging into lane~1.
-    \item \textbf{Off-ramp 1:} at cell 300 (2.25\,km), exiting from lane~1.
-    \item \textbf{Off-ramp 2:} at cell 550 (4.125\,km), exiting from lane~1.
-    \item \textbf{Off-ramp 3:} at cell 750 (5.625\,km), exiting from lane~1.
-\end{itemize}
+The test network is a four-lane unidirectional freeway segment of length $L = 6\;\text{km}$ (800 cells at $\ell = 7.5\;\text{m}$ per cell). Lanes are indexed from 1 (rightmost) to 4 (leftmost). Two on-ramps merge into lane~1 at cells 100 and 400 (750\,m and 3.0\,km from the start), and three off-ramps leave lane~1 at cells 300, 550 and 750 (2.25, 4.125 and 5.625\,km). The mainline entry (cell~1) is the primary source, with vehicles distributed across all four lanes according to an initial lane-assignment probability proportional to lane capacity. Figure~\ref{fig:network} illustrates the network geometry.
 
-The mainline entry (cell~1) is the primary source, with vehicles distributed across all four lanes according to an initial lane-assignment probability proportional to lane capacity. Figure~\ref{fig:network} illustrates the network geometry.
-
-\begin{figure}[ht]
+\begin{figure}[tbp]
     \centering
     \begin{tikzpicture}[
         x=1.25cm, y=0.7cm,
@@ -883,10 +682,15 @@ The mainline entry (cell~1) is the primary source, with vehicles distributed acr
 
 Two vehicle types are modeled: human-driven vehicles (HDVs) and autonomous vehicles (AVs). Table~\ref{tab:vehicle_params} summarizes the behavioral parameters for each type.
 
-\begin{table}[ht]
+The primary distinction is the reaction time: $\tau_{\text{HDV}} = 1.5$\,s vs.\ $\tau_{\text{AV}} = 0.5$\,s. This directly controls headway (Eq.~\ref{eq:headway}) and, consequently, lane capacity (Eq.~\ref{eq:capacity}). HDVs additionally experience random slowdowns ($p = 0.15$), introducing stochastic speed fluctuations absent in AVs.
+
+To capture the heterogeneity of real driver populations, each HDV is assigned individual behavioral parameters at creation time by sampling from distributions centered on the mean values in Table~\ref{tab:vehicle_params}: the reaction time $\tau_i \sim \text{LogNormal}(\mu_\tau, \sigma_\tau)$, clipped to $[0.5, 3.0]$\,s; the action interval $\delta_i \sim \text{LogNormal}(\mu_\delta, \sigma_\delta)$, clipped to $[0.3, 3.0]$\,s; and the slowdown probability $p_i \sim \mathcal{N}(\bar{p}, \sigma_p)$, clipped to $[0, 1]$. The LogNormal distribution is chosen for $\tau$ and $\delta$ because both quantities are strictly positive and right-skewed in empirical observations. AVs use deterministic parameters (zero standard deviation), reflecting the consistency of automated control systems. This per-driver heterogeneity introduces capacity scatter in the fundamental diagram (Section~\ref{sec:exp_fd}) and more realistic platoon dynamics compared to homogeneous-driver models.
+
+\begin{table}[tbp]
 \centering
 \caption{Vehicle behavioral parameters used in the computational experiments.}
 \label{tab:vehicle_params}
+\small
 \begin{tabular}{@{}llcc@{}}
 \toprule
 Parameter & Symbol & HDV & AV \\
@@ -915,16 +719,6 @@ Slowdown prob.\ std.\ dev. & $\sigma_p$ & 0.05 & 0 (deterministic) \\
 \end{tabular}
 \end{table}
 
-The primary distinction is the reaction time: $\tau_{\text{HDV}} = 1.5$\,s vs.\ $\tau_{\text{AV}} = 0.5$\,s. This directly controls headway (Eq.~\ref{eq:headway}) and, consequently, lane capacity (Eq.~\ref{eq:capacity}). HDVs additionally experience random slowdowns ($p = 0.15$), introducing stochastic speed fluctuations absent in AVs.
-
-To capture the heterogeneity of real driver populations, each HDV is assigned individual behavioral parameters at creation time by sampling from distributions centered on the mean values in Table~\ref{tab:vehicle_params}:
-\begin{itemize}
-    \item Reaction time: $\tau_i \sim \text{LogNormal}(\mu_\tau, \sigma_\tau)$, clipped to $[0.5, 3.0]$\,s.
-    \item Action interval: $\delta_i \sim \text{LogNormal}(\mu_\delta, \sigma_\delta)$, clipped to $[0.3, 3.0]$\,s.
-    \item Slowdown probability: $p_i \sim \mathcal{N}(\bar{p}, \sigma_p)$, clipped to $[0, 1]$.
-\end{itemize}
-The LogNormal distribution is chosen for $\tau$ and $\delta$ because both quantities are strictly positive and right-skewed in empirical observations. AVs use deterministic parameters (zero standard deviation), reflecting the consistency of automated control systems. This per-driver heterogeneity introduces capacity scatter in the fundamental diagram (Section~\ref{sec:exp_fd}) and more realistic platoon dynamics compared to homogeneous-driver models.
-
 \subsubsection{Demand and Scenarios}
 \label{sec:demand}
 
@@ -934,25 +728,7 @@ Mainline demand is 6{,}000\,veh/h (1{,}500 per lane) and each on-ramp contribute
 
 An endpoint's road cell is a cell like any other, which is what lets a scenario throttle it: a speed limit on that cell caps the flow through it at $3600 / (\tau + \ell/v)$\,veh/h, an artificial bottleneck at a ramp or at the end of the segment. In the experiments reported here every endpoint is transparent (no speed limit, no time spent), so the network is the one described above. Capacity reductions inside the segment are modelled instead as \emph{incidents}: a set of cells is closed or slowed for a stated interval and then restored, which is how the lane-drop of Section~\ref{sec:exp_incident} is created.
 
-Four scenarios, summarized in Table~\ref{tab:scenarios}, are evaluated to isolate the effects of AV penetration:
-
-\begin{table}[ht]
-\centering
-\caption{Experimental scenarios varying AV penetration rate.}
-\label{tab:scenarios}
-\begin{tabular}{@{}clc@{}}
-\toprule
-Scenario & Description & AV Penetration ($\alpha$) \\
-\midrule
-S1 & Baseline (all HDV) & 0\% \\
-S2 & Low AV penetration & 30\% \\
-S3 & Moderate AV penetration & 50\% \\
-S4 & High AV penetration & 70\% \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-Each scenario is run with 20 independent replications (seeds 1--20) to account for stochastic variability in vehicle generation, type assignment, and HDV random slowdowns. All reported metrics are sample means with 95\% confidence intervals.
+Four scenarios isolate the effect of AV penetration $\alpha$: S1, the all-HDV baseline ($\alpha = 0\%$), S2 ($30\%$), S3 ($50\%$) and S4 ($70\%$). Each scenario is run with 20 independent replications (seeds 1--20) to account for stochastic variability in vehicle generation, type assignment, and HDV random slowdowns. All reported metrics are sample means with 95\% confidence intervals.
 
 \subsubsection{Implementation and Hardware}
 
@@ -971,11 +747,7 @@ To validate the theoretical FD derived in Section~\ref{sec:fd_derivation}, we si
 \end{equation}
 where $D$ is the total distance traveled by all vehicles within the space-time region of area $A = \Delta x \cdot \Delta T$, and $W$ is the total time spent by all vehicles within the region. This density-initialization approach produces a complete fundamental diagram spanning free-flow through jam density, and Edie's definitions ensure consistency between flow, density, and speed measurements.
 
-The theoretical capacity for these parameters is:
-\begin{equation}
-    q_{\max} = \frac{5.2}{5.2 \times 1.5 + 1.0} = \frac{5.2}{8.8} \approx 0.591\;\text{veh/cell/s} = 2127\;\text{veh/h}
-\end{equation}
-and the backward wave speed is $w = \ell/\tau = 1.0/1.5 = 0.667$\,cells/s $= 18$\,km/h, consistent with empirically observed congestion wave speeds \citep{cassidy1998bivariate}.
+The theoretical capacity for these parameters is $q_{\max} = 5.2 / (5.2 \times 1.5 + 1.0) = 5.2/8.8 \approx 0.591$\,veh/cell/s $= 2127$\,veh/h, and the backward wave speed is $w = \ell/\tau = 1.0/1.5 = 0.667$\,cells/s $= 18$\,km/h, consistent with empirically observed congestion wave speeds \citep{cassidy1998bivariate}.
 
 Two measurements are worth separating here. On a ring road, where no vehicle enters or leaves, the four configurations tested on the ring-road control (deterministic, slowdowns only, heterogeneity only, full stochastic) peak at 1{,}948 to 2{,}041\,veh/h, that is 92 to 96\% of the analytic $q_{\max}$; these are the largest single measurement intervals in each scatter, and the configurations differ by less than the scatter of the diagram itself. The shortfall from the closed form is the discreteness it ignores, since a vehicle occupies whole cells and releases each one $\tau$ seconds after the next is acquired. On the open segment measured below, flow tops out at 1{,}586\,veh/h instead, because vehicles have to enter through a single first cell and the measurement region sees the start-up wave that follows; the free-flow branch still lies on the theoretical line.
 
@@ -985,8 +757,8 @@ To demonstrate the advantage of continuous speeds, we implement a NaSch-equivale
 
 \begin{figure}[ht]
     \centering
-    \includegraphics[width=\textwidth]{../figures/fig_fd_theoretical.pdf}
-    \caption{Fundamental diagram validation against the theoretical triangular FD ($v_f = 5.2$\,cells/s, $\tau = 1.5$\,s, $q_{\max} = 2127$\,veh/h). Top row: ODCA-DES (continuous speeds, $v_{\max} = 5.2$) produces a smooth envelope across (a)~the full density range and (b)~near capacity, on the theoretical line in free flow and peaking at 1{,}586\,veh/h. The peak is low because this is an open segment: the single entry cell and the start-up wave behind it hold the flow to 1{,}586\,veh/h, while on a ring road, where no vehicle enters or leaves, the peak is 1{,}948 to 2{,}041\,veh/h, 92 to 96\% of $q_{\max}$. Bottom row: NaSch (integer speeds, $v_{\max} = 5$, $p = 0.3$) produces clustered flow--density points with a staircase congested branch across (c)~the full range and (d)~near capacity.}
+    \includegraphics[width=0.75\textwidth]{../figures/fig_fd_theoretical.pdf}
+    \caption{Fundamental diagram validation against the theoretical triangular FD ($v_f = 5.2$\,cells/s, $\tau = 1.5$\,s, $q_{\max} = 2127$\,veh/h). Top row: ODCA-DES (continuous speeds, $v_{\max} = 5.2$) produces a smooth envelope across (a)~the full density range and (b)~near capacity, on the theoretical line in free flow and peaking at 1{,}586\,veh/h, the open-segment value (the single entry cell and the start-up wave behind it hold the flow there; on a ring road the peak is 1{,}948 to 2{,}041\,veh/h, 92 to 96\% of $q_{\max}$). Bottom row: NaSch (integer speeds, $v_{\max} = 5$, $p = 0.3$) produces clustered flow--density points with a staircase congested branch across (c)~the full range and (d)~near capacity.}
     \label{fig:fd_theoretical}
 \end{figure}
 
@@ -1006,8 +778,8 @@ Under high demand (S1, 6000\,veh/h mainline + ramp flows), congestion forms upst
 
 \begin{figure}[ht]
     \centering
-    \includegraphics[width=\textwidth]{../figures/fig_tsd_combined.pdf}
-    \caption{Time-space diagrams on a single-lane segment. (a)~Free-flow (800\,veh/h): trajectories are near-parallel with slope $v_f = 5.2$\,cells/s ($\approx$140\,km/h), with minor perturbations from HDV random slowdowns. (b)~Congested (2400\,veh/h): trajectory slopes decrease as density exceeds capacity, with backward-propagating waves visible as slope transitions. Trajectories are coloured by each vehicle's average speed (blue above 100\,km/h, orange 40--100, red below 40); at this demand every vehicle averages above 100\,km/h, and the congestion shows as the bending of individual trajectories rather than as slow vehicles. The disturbances visible in panel~(b) travel upstream, the direction the theory gives for $w = \ell/\tau = 0.667$\,cells/s ($\approx$18\,km/h).}
+    \includegraphics[width=0.85\textwidth]{../figures/fig_tsd_combined.pdf}
+    \caption{Time-space diagrams on a single-lane segment. (a)~Free-flow (800\,veh/h): trajectories are near-parallel with slope $v_f = 5.2$\,cells/s ($\approx$140\,km/h), with minor perturbations from HDV random slowdowns. (b)~Congested (2400\,veh/h): trajectory slopes decrease as density exceeds capacity, and the disturbances travel upstream, the direction the theory gives for $w = \ell/\tau = 0.667$\,cells/s ($\approx$18\,km/h). Trajectories are coloured by each vehicle's average speed (blue above 100\,km/h, orange 40--100, red below 40); at this demand every vehicle averages above 100\,km/h, so the congestion shows as the bending of individual trajectories rather than as slow vehicles.}
     \label{fig:tsd}
 \end{figure}
 
@@ -1023,7 +795,7 @@ The difference $v_{\text{run}} - v_{\text{travel}}$ quantifies the delay experie
 
 \begin{figure}[ht]
     \centering
-    \includegraphics[width=\textwidth]{../figures/fig_speed_profile.pdf}
+    \includegraphics[width=0.7\textwidth]{../figures/fig_speed_profile.pdf}
     \caption{Average travel speed (solid) and running speed (dashed) as a function of position along the freeway (S1, one run). The gap between the two curves is the average cell-level waiting time. Speeds are lowest over the first four kilometres, where ramp traffic and mandatory lane changes concentrate, and recover downstream of off-ramp~2. Dotted lines mark the on-ramps, dashed lines the off-ramps.}
     \label{fig:speed_profile}
 \end{figure}
@@ -1063,6 +835,7 @@ Table~\ref{tab:results_mixed} reports the performance metrics across the four sc
 \centering
 \caption{Performance metrics across AV penetration scenarios ($T_{\text{sim}} = 3600$\,s, $N = 20$ replications). Values are means $\pm$ 95\% confidence intervals. The network operates near capacity with per-lane OD flows and three off-ramps requiring mandatory lane changes, creating congested baseline conditions.}
 \label{tab:results_mixed}
+\small
 \begin{tabular}{@{}lcccc@{}}
 \toprule
 Metric & S1 (0\%) & S2 (30\%) & S3 (50\%) & S4 (70\%) \\
@@ -1086,6 +859,7 @@ Based on the analytical capacity expression (Eq.~\ref{eq:mixed_capacity}), the e
 \centering
 \caption{Theoretical lane capacity as a function of AV penetration rate, computed from Eq.~\eqref{eq:mixed_capacity} with $v_f = 5.2$\,cells/s, $\tau_{\text{HDV}} = 1.5$\,s, $\tau_{\text{AV}} = 0.5$\,s, $\ell = 1$\,cell.}
 \label{tab:theoretical_capacity}
+\small
 \begin{tabular}{@{}ccccc@{}}
 \toprule
 $\alpha$ & $\bar{\tau}$ (s) & $k_c$ (veh/cell) & $q_{\max}$ (veh/cell/s) & $q_{\max}$ (veh/h/lane) \\
@@ -1112,16 +886,20 @@ The simulation results confirm the expected trends from the analytical capacity 
 
 \begin{figure}[ht]
     \centering
-    \includegraphics[width=\textwidth]{../figures/fig_throughput_bar.pdf}
-    \caption{Network throughput across AV penetration scenarios (S1--S4, $N = 20$ replications). Error bars denote 95\% confidence intervals. Throughput increases from $5{,}885$ to $6{,}983$\,veh/h, saturating at the 7{,}000\,veh/h offered demand.}
-    \label{fig:throughput_bar}
-\end{figure}
-
-\begin{figure}[ht]
-    \centering
-    \includegraphics[width=\textwidth]{../figures/fig_travel_time.pdf}
-    \caption{Average travel time across AV penetration scenarios (S1--S4, $N = 20$ replications). Error bars denote 95\% confidence intervals. Travel time decreases from 346\,s (S1) to 140\,s (S4). Trips end at three off-ramps and at the segment end, so the reference is not the full-segment free-flow time of 154\,s but the demand-weighted free-flow trip time of 131\,s, which S4 exceeds by 7\%. The latter is the mean of each origin--destination pair's free-flow time $\ell\,\Delta c / v_f$ weighted by its flow (Section~\ref{sec:demand}); it is shorter than 154\,s because most traffic leaves at off-ramps 1 to 3 rather than driving the full 800 cells.}
-    \label{fig:travel_time}
+    \begin{subfigure}[t]{0.47\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{../figures/fig_throughput_bar.pdf}
+        \caption{Network throughput}
+        \label{fig:throughput_bar}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.50\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{../figures/fig_travel_time.pdf}
+        \caption{Average travel time}
+        \label{fig:travel_time}
+    \end{subfigure}
+    \caption{Network throughput and average travel time across AV penetration scenarios (S1--S4, $N = 20$ replications). Error bars denote 95\% confidence intervals. (a)~Throughput increases from $5{,}885$ to $6{,}983$\,veh/h, saturating at the 7{,}000\,veh/h offered demand. (b)~Travel time decreases from 346\,s (S1) to 140\,s (S4). Trips end at three off-ramps and at the segment end, so the reference is not the full-segment free-flow time of 154\,s but the demand-weighted free-flow trip time of 131\,s, which S4 exceeds by 7\%. The latter is the mean of each origin--destination pair's free-flow time $\ell\,\Delta c / v_f$ weighted by its flow (Section~\ref{sec:demand}); it is shorter than 154\,s because most traffic leaves at off-ramps 1 to 3 rather than driving the full 800 cells.}
+    \label{fig:mixed_results}
 \end{figure}
 
 
@@ -1137,6 +915,7 @@ Table~\ref{tab:results_bottleneck} summarizes the results.
 \centering
 \caption{Bottleneck performance metrics ($N = 20$ replications). Values are means $\pm$ 95\% confidence intervals. BN$_\alpha$ denotes the bottleneck scenario at AV penetration $\alpha$.}
 \label{tab:results_bottleneck}
+\small
 \begin{tabular}{@{}lcccc@{}}
 \toprule
 Metric & BN$_{0\%}$ & BN$_{30\%}$ & BN$_{50\%}$ & BN$_{70\%}$ \\
@@ -1163,7 +942,7 @@ Run-to-run variability is larger here than on the open freeway, and it is delay,
 
 \begin{figure}[ht]
     \centering
-    \includegraphics[width=\textwidth]{../figures/fig_bottleneck_throughput.pdf}
+    \includegraphics[width=0.7\textwidth]{../figures/fig_bottleneck_throughput.pdf}
     \caption{Bottleneck throughput across AV penetration levels ($N = 20$ replications). Error bars denote 95\% confidence intervals. Throughput rises from $2{,}510$ to $3{,}606$\,veh/h and flattens between 50\% and 70\% AV, where the two remaining lanes already carry 99\% of the 3{,}600\,veh/h demand (dashed line) and, at 70\%, all of it; beyond that point the extra capacity shows up as delay reduction, not as flow.}
     \label{fig:bottleneck_throughput}
 \end{figure}
@@ -1180,6 +959,7 @@ To quantify the sensitivity of simulation outcomes to this parameter, we run the
 \centering
 \caption{Sensitivity of S1 (0\% AV) performance to HDV action interval. Values are means $\pm$ 95\% CI.}
 \label{tab:sensitivity_ai}
+\small
 \begin{tabular}{@{}lccc@{}}
 \toprule
 Metric & $\delta_{\text{eval}} = 0.25$\,s & $\delta_{\text{eval}} = 0.5$\,s & $\delta_{\text{eval}} = 1.0$\,s \\
@@ -1194,16 +974,16 @@ LC frequency (/veh/km) & $2.00 \pm 0.01$ & $2.14 \pm 0.01$ & $2.32 \pm 0.01$ \\
 
 \begin{figure}[ht]
     \centering
-    \includegraphics[width=\textwidth]{../figures/fig_sensitivity_action_interval.pdf}
+    \includegraphics[width=0.7\textwidth]{../figures/fig_sensitivity_action_interval.pdf}
     \caption{Sensitivity of S1 performance metrics to HDV action interval $\delta_{\text{eval}}$. Panels show throughput, average travel time, average delay, and lane-change frequency. Error bars denote 95\% confidence intervals. Reducing the action interval monotonically improves all metrics.}
     \label{fig:sensitivity_ai}
 \end{figure}
 
 Reducing the action interval from 1.0\,s to 0.25\,s increases throughput by 6.1\% (from $5{,}885 \pm 24$ to $6{,}245 \pm 39$\,veh/h) and reduces average delay by 9\% (from $215 \pm 5$ to $195 \pm 7$\,s). Most of that comes from the first halving: 0.5\,s already gives $6{,}173 \pm 32$\,veh/h, and the step to 0.25\,s adds 1.2\% more. The effect is monotonic across all metrics: finer-grained driver re-evaluation enables smoother speed adjustments and earlier gap exploitation, reducing the stop-and-go oscillations that arise when drivers react to stale state information. Lane-change frequency decreases at lower action intervals, indicating that more responsive drivers maintain better longitudinal flow, reducing the need for discretionary lane changes.
 
-This result has a structural interpretation: as $\delta_{\text{eval}} \to 0$, the event-driven driver process converges toward the continuous-time limit of the Newell car-following model, closing the gap between the discrete-event implementation and the underlying continuous-time theory. The 6.1\% throughput improvement from a 4$\times$ reduction in action interval quantifies this structural gap, and its concentration in the first halving suggests that the default 1.0\,s value is a conservative but reasonable operating point.
+This result has a structural interpretation: as $\delta_{\text{eval}} \to 0$, the event-driven driver process converges toward the continuous-time limit of the Newell car-following model, and the 6.1\% throughput improvement from a 4$\times$ reduction in action interval quantifies the gap between the discrete-event implementation and that limit; its concentration in the first halving suggests that the default 1.0\,s value is a conservative but reasonable operating point.
 
-\paragraph{Scope of the sensitivity analysis} This sensitivity analysis is restricted to S1 (all-HDV) because the action interval is an HDV parameter; AVs operate on a fixed 10\,Hz controller cycle irrespective of $\delta_{\text{eval}}$. In mixed-traffic scenarios (S2--S4), HDVs constitute a decreasing fraction of the fleet, so the sensitivity to $\delta_{\text{eval}}$ is proportionally smaller. Additionally, reducing $\delta_{\text{eval}}$ in mixed-traffic scenarios with high event density proved computationally intractable within the experimental budget. Note that the $\delta_{\text{eval}} = 0.25$ and $0.5$\,s scenarios use $N = 10$ replications versus $N = 20$ for the baseline at $\delta_{\text{eval}} = 1.0$\,s; accordingly, the 95\% confidence intervals at the two lower values are computed with fewer degrees of freedom and are somewhat wider than they would be at $N = 20$.
+The analysis is restricted to S1 because the action interval is an HDV parameter (Section~\ref{sec:limitations}), and the $\delta_{\text{eval}} = 0.25$ and $0.5$\,s scenarios use $N = 10$ replications against $N = 20$ for the baseline, so their 95\% confidence intervals are computed with fewer degrees of freedom and are somewhat wider than they would be at $N = 20$.
 
 
 \subsection{Computational Performance}
@@ -1218,6 +998,7 @@ To assess how the event-driven architecture scales with network size, we simulat
 \centering
 \caption{Computational scalability across network sizes (S1, all-HDV, $N = 3$ seeds per size, $T_{\text{sim}} = 1{,}800$\,s, means over seeds). Total cells = num\_cells $\times$ 4 lanes. Demand is the same at every size (3{,}040 vehicles generated), so a longer network means longer trips rather than more vehicles.}
 \label{tab:scalability}
+\small
 \begin{tabular}{@{}rrr@{}}
 \toprule
 Cells/lane & Total cells & SimPy events ($\times 10^6$) \\
@@ -1233,7 +1014,7 @@ Cells/lane & Total cells & SimPy events ($\times 10^6$) \\
 
 \begin{figure}[ht]
     \centering
-    \includegraphics[width=0.62\textwidth]{../figures/fig_scalability.pdf}
+    \includegraphics[width=0.45\textwidth]{../figures/fig_scalability.pdf}
     \caption{SimPy event count against network size (S1, all-HDV, 3 seeds per size, log--log scale, min to max over seeds as error bars, the dashed line linear growth from the smallest network). The count grows sub-linearly with network length at constant demand (empirical exponent 0.87).}
     \label{fig:scalability}
 \end{figure}
@@ -1253,18 +1034,13 @@ In a timestep-based simulator with update interval $\Delta t$, the number of upd
 \end{equation}
 where $\bar{N}_{\text{vehicles}}$ is the average number of vehicles simultaneously present in the network. Every vehicle is evaluated at every timestep regardless of its interaction state.
 
-In ODCA-DES the work splits into two kinds, and they should be counted separately.
-
-\emph{Movement events} implement the resource protocol: per cell traversed, a request, a seize, the traversal timeout (or several of them, when the vehicle is slow enough to be re-timed while crossing) and the delayed release, plus a wait whenever the next cell is held. They have no counterpart in a timestep model, which moves a vehicle by arithmetic on its position, and they dominate the total: the scenarios below execute 38--41 million SimPy events per hour of simulated traffic, almost all of them movement.
-
-\emph{Decision events} are the behavioural layer, and they are what a timestep model repeats for every vehicle at every step: a speed evaluation (car following when a leader is in range, free flow otherwise) and a direction evaluation per driver wake-up, or per controller cycle for an AV.
-
-Table~\ref{tab:computational} compares the event counts across the S1--S4 scenarios.
+In ODCA-DES the work splits into two kinds, counted separately in Table~\ref{tab:computational}. \emph{Movement events} implement the resource protocol: per cell traversed, a request, a seize, the traversal timeout (or several of them, when the vehicle is slow enough to be re-timed while crossing) and the delayed release, plus a wait whenever the next cell is held. They have no counterpart in a timestep model, which moves a vehicle by arithmetic on its position, and they dominate the total: the scenarios below execute 38--41 million SimPy events per hour of simulated traffic, almost all of them movement. \emph{Decision events} are the behavioural layer, what a timestep model repeats for every vehicle at every step: a speed evaluation (car following when a leader is in range, free flow otherwise) and a direction evaluation per driver wake-up, or per controller cycle for an AV.
 
 \begin{table}[ht]
 \centering
 \caption{Event counts, one run per scenario ($T_{\text{sim}} = 3600$\,s, 4 lanes, 800 cells, seed 42). SimPy events are every event the calendar processed; speed evaluations are the driver decisions. The timestep row is the baseline of Eq.~\eqref{eq:timestep_count}, the average number of vehicles in the network times $T_{\text{sim}} / \Delta t$ at $\Delta t = 0.25$\,s.}
 \label{tab:computational}
+\small
 \begin{tabular}{@{}lcccc@{}}
 \toprule
 Metric & S1 (0\%) & S2 (30\%) & S3 (50\%) & S4 (70\%) \\
@@ -1281,7 +1057,7 @@ Average vehicles in network & 514 & 414 & 303 & 273 \\
 
 For the all-HDV baseline (S1), the drivers make 2.22~million speed evaluations, of which 1.91~million involve a leader. A timestep model with $\Delta t = 0.25$\,s would evaluate the same fleet 7.40~million times, given the 514 vehicles present on average (throughput times mean travel time): the event-driven driver process does 3.3 times less behavioural work for the same traffic, because a vehicle with no neighbour moving near it is not woken. That ratio narrows as AVs enter, and reverses: the controller decides for every AV ten times a second whether anything has changed or not, so at 70\% AV the model makes 7.04~million evaluations against 3.93~million timestep updates, 1.8 times more. The saving is a property of the event-driven driver, not of the framework, and a fixed-rate controller gives it away. Lane changes fall from 69{,}115 to 19{,}036 with AV penetration, since AVs make only mandatory ones.
 
-What the counts show is the \emph{locality} of events: each event involves only one vehicle and its immediate neighbors, and there is no global synchronization step. The event-driven driver process produces it: a vehicle in free flow with no neighbor near it generates only periodic re-evaluations, so the behavioural work concentrates at congested locations where interactions occur and is proportional to the \emph{interacting} vehicle count rather than the total.
+What the counts show is the \emph{locality} of events: each event involves only one vehicle and its immediate neighbors, there is no global synchronization step, and the behavioural work is proportional to the \emph{interacting} vehicle count rather than the total.
 
 
 \subsection{Dynamic Congestion Analysis}
@@ -1289,27 +1065,20 @@ What the counts show is the \emph{locality} of events: each event involves only 
 
 To demonstrate the framework's ability to capture transient traffic dynamics, we simulate a temporary incident on a 4-lane, 4.5\,km segment (600 cells, no ramps). The segment is initialized with vehicles at free-flow density (one vehicle every 30 cells per lane, $\approx$4.4\,veh/km/lane) to establish stable initial conditions, followed by a 200\,s warm-up period. That is shorter than the 300\,s used for S1--S4 because the road starts populated and is shorter (4.5\,km rather than 6\,km), so a vehicle entering at $t = 0$ has left before the closure begins; the measurement here is the transient itself, timed from the closure, not a steady-state mean. Mainline demand is 4{,}500\,veh/h (1{,}125\,veh/h/lane), distributed equally across all lanes, which the open four-lane segment carries in free flow (mean delay 12.9\,s over the hour). At $t = 300$\,s the two leftmost lanes (3 and~4) are blocked over cells 250--260 (11 cells, 82.5\,m incident zone), as a crash blocking half the road would, and the blockage is removed at $t = 1500$\,s, a 20-minute incident. Two lanes must then carry a demand that needs about three, so the closure is binding: this creates the three phases of interest, free flow, queue growth during the closure, and recovery after reopening. Over the hour the incident run serves 4{,}228\,veh/h against the baseline's 4{,}536, and its mean delay is 245.7\,s against 12.9\,s.
 
-Figure~\ref{fig:incident_trajectories} presents lane-by-lane time-space diagrams comparing the baseline (left) and incident (right) scenarios. In the baseline, trajectories are uniformly steep across all lanes throughout the simulation, confirming free flow at 4{,}500\,veh/h. Upon closure, lanes~3 and~4 empty downstream of the incident zone while their traffic merges right: mandatory lane changes, triggered early by the blockage-aware urgency inflation (Section~\ref{sec:lane_changing}), move it into lanes~1 and~2, which then carry the whole demand.
-
-The queue grows steadily from the closure at $t = 300$\,s, extending upstream at about 0.19\,km every one to two minutes, and reaches 1.88\,km at $t = 1{,}080$\,s. That 1.88\,km is the full distance from the segment entry to the blocked cells, so from that point the queue length is censored by the segment boundary: vehicles that cannot enter appear as origin wait rather than as additional queue. Speed in the kilometre upstream of the blocked cells (Edie's definition, as for the fundamental diagram) falls from the baseline's 4.8--5.1\,cells/s to about 1.0\,cells/s during the closure, a fifth of free flow. The queue still fills the segment at reopening ($t = 1{,}500$\,s), stays at the entry until about $t = 2{,}160$\,s and is gone by $t = 2{,}280$\,s. Upstream speeds return to within 2\% of the baseline at $t = 2{,}460$\,s, that is 16 minutes after the lanes reopened for a 20-minute closure. This is a single run (seed 42), and these figures are read from the trajectories of the baseline and incident runs. Nothing in the model schedules any of this; the queue is vehicles waiting for cells that are not released, and the recovery is the same mechanism running in reverse.
-
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=\textwidth]{../figures/fig_incident_trajectories.pdf}
+    \includegraphics[width=0.7\textwidth]{../figures/fig_incident_trajectories.pdf}
     \caption{Lane-by-lane time-space diagrams: baseline (left) vs.\ the 20-minute closure of lanes~3 and~4 (right), at 4{,}500\,veh/h. Trajectories are coloured by speed (green = free flow, red = stopped). Dashed lines on the incident panels mark onset ($t=300$\,s, red) and clearance ($t=1500$\,s, blue), and the shaded band marks the blocked cells. The baseline is free-flowing throughout; the incident panels show the blocked lanes emptying downstream, the queue growing upstream in all four lanes, and the recovery spreading upstream after clearance.}
     \label{fig:incident_trajectories}
 \end{figure}
 
-Figure~\ref{fig:incident_heatmap} provides the corresponding lane-by-lane density heatmaps, mirroring the trajectory layout. The baseline columns (left) show uniform density throughout all lanes, confirming free-flow conditions at the given demand level. The incident columns (right) reveal the congestion dynamics per lane: lanes~3 and~4 hold the jam that forms against the blocked cells and are empty downstream of them, while lanes~1 and~2 take the merging traffic and carry the queue upstream with them. Within the queue, diagonal bands of high density run backwards in time-space, the stop-and-go waves of a congested stream; the boundary between the congested and free-flowing regions is sharp, as kinematic wave theory predicts, and it emerges here from cells being released one reaction time after their holder moves on, with no macroscopic flow model anywhere in the simulation.
+Figure~\ref{fig:incident_trajectories} presents lane-by-lane time-space diagrams comparing the baseline (left) and incident (right) scenarios. In the baseline, trajectories are uniformly steep across all lanes throughout the simulation, confirming free flow at 4{,}500\,veh/h. Upon closure, lanes~3 and~4 empty downstream of the incident zone while their traffic merges right: mandatory lane changes, triggered early by the blockage-aware urgency inflation (Section~\ref{sec:lane_changing}), move it into lanes~1 and~2, which then carry the whole demand.
+
+The queue grows steadily from the closure at $t = 300$\,s, extending upstream at about 0.19\,km every one to two minutes, and reaches 1.88\,km at $t = 1{,}080$\,s. That 1.88\,km is the full distance from the segment entry to the blocked cells, so from that point the queue length is censored by the segment boundary: vehicles that cannot enter appear as origin wait rather than as additional queue. Speed in the kilometre upstream of the blocked cells (Edie's definition, as for the fundamental diagram) falls from the baseline's 4.8--5.1\,cells/s to about 1.0\,cells/s during the closure, a fifth of free flow. The queue still fills the segment at reopening ($t = 1{,}500$\,s), stays at the entry until about $t = 2{,}160$\,s and is gone by $t = 2{,}280$\,s. Upstream speeds return to within 2\% of the baseline at $t = 2{,}460$\,s, that is 16 minutes after the lanes reopened for a 20-minute closure. This is a single run (seed 42), and these figures are read from the trajectories of the baseline and incident runs. Nothing in the model schedules any of this; the queue is vehicles waiting for cells that are not released, and the recovery is the same mechanism running in reverse.
+
+The corresponding lane-by-lane density heatmaps (15\,s $\times$ 75\,m bins) are Figure~S2 of the supplement, in the same layout. The baseline columns show uniform density throughout all lanes, confirming free-flow conditions at the given demand level. The incident columns reveal the congestion dynamics per lane: lanes~3 and~4 hold the jam that forms against the blocked cells and are empty downstream of them, while lanes~1 and~2 take the merging traffic and carry the queue upstream with them. Within the queue, diagonal bands of high density run backwards in time-space, the stop-and-go waves of a congested stream; the boundary between the congested and free-flowing regions is sharp, as kinematic wave theory predicts, and it emerges here from cells being released one reaction time after their holder moves on, with no macroscopic flow model anywhere in the simulation.
 
 After clearance the picture inverts: the bands tilt the other way, forwards, as the platoons discharged from the queue travel downstream at free-flow speed and spread out over the remaining kilometres of the segment. Upstream conditions return to the baseline 16 minutes after the lanes reopen. The queue discharges more slowly than it formed, the reduced discharge capacity that empirical studies of active freeway bottlenecks report \citep{cassidy1999some}.
-
-\begin{figure}[htbp]
-    \centering
-    \includegraphics[width=\textwidth]{../figures/fig_incident_heatmap.pdf}
-    \caption{Lane-by-lane time-space density heatmaps (15\,s $\times$ 75\,m bins): baseline (left) vs.\ the 20-minute closure of lanes~3 and~4 (right). White dashed lines on the incident panels mark incident onset ($t=300$\,s) and clearance ($t=1500$\,s). The uniform baseline contrasts with lane-specific congestion patterns: lane~4 shows direct blockage impact, while lanes~1--3 show progressive density increases from merging traffic.}
-    \label{fig:incident_heatmap}
-\end{figure}
 
 
 % ============================================================
@@ -1317,74 +1086,40 @@ After clearance the picture inverts: the bands tilt the other way, forwards, as 
 \label{sec:conclusion}
 % ============================================================
 
-This paper presented the Object-Driven Cellular Automata (ODCA) framework within a Discrete Event Simulation environment for modeling multi-lane freeway traffic with heterogeneous vehicle populations. The key contributions are:
+This paper presented the Object-Driven Cellular Automata (ODCA) framework within a Discrete Event Simulation environment for modeling multi-lane freeway traffic with heterogeneous vehicle populations. Its first contribution is an inversion of the usual assignment of behaviour in a cell-based simulation. Cellular automata have been placed on discrete-event engines before, Cell-DEVS \citep{wainer2001timed,wainer2014cellular} since 2001 and in traffic \citep{davidson2000specifying,wainer2006atlas}, and that combination is not claimed here. What is new is that the cell holds state (its occupancy, a blocked flag, a posted speed limit) but no transition function, while the vehicle is the process and carries all the behaviour; the lattice becomes a contended medium rather than a field of local rules. The synchronous-update and integer-speed limitations of classical CA do not survive the inversion, because neither the global clock nor the discrete speed state has anything left to attach to. From it follow the other contributions of Section~\ref{sec:introduction}: the request--wait--seize--delay--release protocol in which congestion emerges from cell contention without gap-checking or collision-avoidance rules; the delayed cell release that produces Newell's headways; the hybrid discretization that yields smooth fundamental diagrams and trajectories natively in the $T(x,n)$ passage-time coordinate system; the event-driven driver process that re-evaluates when a neighbour moves; the speed-dependent closing-speed gaps and blockage-aware urgency inflation of the lane-change model; the decoupling of the driver process from the movement process, which lets heterogeneous behavioral models share one movement engine; and the closed-form capacity effect of AV penetration (Eq.~\ref{eq:mixed_capacity}).
 
-\begin{enumerate}
-    \renewcommand{\theenumi}{\roman{enumi}}\renewcommand{\labelenumi}{\theenumi)}
-    \item An inversion of the usual assignment of behaviour in a cell-based simulation. Cellular automata have been placed on discrete-event engines before, Cell-DEVS \citep{wainer2001timed,wainer2014cellular} since 2001 and in traffic \citep{davidson2000specifying,wainer2006atlas}, and that combination is not claimed here. What is new is that the cell holds state (its occupancy, a blocked flag, a posted speed limit) but no transition function, while the vehicle is the process and carries all the behaviour; the lattice becomes a contended medium rather than a field of local rules. The synchronous-update and integer-speed limitations of classical CA do not survive the inversion, because neither the global clock nor the discrete speed state has anything left to attach to.
-
-    \item A resource-based movement protocol (request--wait--seize--delay--release) in which traffic congestion emerges naturally from cell resource contention, without explicit gap-checking or collision-avoidance rules.
-
-    \item A delayed cell-release mechanism that produces headways consistent with Newell's simplified car-following model, establishing a direct analytical link between the simulation mechanics and traffic flow theory.
-
-    \item A hybrid discretization scheme with discrete spatial cells, continuous vehicle speeds, and continuous event-driven time, yielding smooth fundamental diagrams and realistic trajectory outputs natively in the $T(x,n)$ passage-time coordinate system, a representation rarely exploited in simulation.
-
-    \item An event-driven driver process where vehicles re-evaluate speed and lane-change decisions in response to neighbor movements rather than at fixed intervals, concentrating computational effort at locations where interactions occur and enabling immediate response to local density changes.
-
-    \item Physically motivated lane-change safety assessment using speed-dependent closing-speed gaps and blockage-aware mandatory lane-change urgency inflation, producing realistic incident dynamics without requiring cooperative communication between vehicles.
-
-    \item A decoupled architecture separating the driver process (speed and direction decisions) from the movement process (resource acquisition), enabling modular integration of heterogeneous behavioral models for mixed AV/HDV populations.
-
-    \item A closed-form expression for the capacity effect of AV penetration (Eq.~\ref{eq:mixed_capacity}), derived directly from the resource protocol parameters, providing an analytical basis for assessing AV deployment scenarios.
-\end{enumerate}
-
-The analytical results established that the ODCA-DES framework produces a triangular fundamental diagram identical to that of Newell's kinematic wave model, with free-flow speed $v_f$ and backward wave speed $w = \ell/\tau = d/\tau$ emerging directly from the cell length and delayed-release parameters, the cell length being the jam spacing $d$ of Newell's model. The illustrative comparison with the NaSch model demonstrated that the event-driven, continuous-speed approach eliminates the integer-speed artifacts and artificial synchronization inherent in classical CA, while the resource-based conflict resolution provides a physically consistent and deadlock-free alternative to rule-based gap checking.
-
-The event-driven driver process differs fundamentally from both classical CA and fixed-timestep microsimulators: vehicles re-evaluate their behavior in response to neighbor movements rather than at predetermined intervals, naturally producing adaptive evaluation frequencies that match the local interaction intensity. In free flow, a vehicle generates only periodic re-evaluations; in congestion, the same vehicle responds immediately to every neighbor movement. This push-based architecture, combined with speed-dependent closing-speed safety gaps and blockage-aware lane-change urgency inflation, produces physically realistic incident dynamics (including upstream spillback and post-clearance recovery) without requiring cooperative communication or centralized coordination among human-driven vehicles.
+The analytical results established that the ODCA-DES framework produces a triangular fundamental diagram identical to that of Newell's kinematic wave model, with free-flow speed $v_f$ and backward wave speed $w = \ell/\tau = d/\tau$ emerging directly from the cell length and delayed-release parameters, the cell length being the jam spacing $d$ of Newell's model. The comparison with the NaSch model demonstrated that the event-driven, continuous-speed approach eliminates the integer-speed artifacts and artificial synchronization inherent in classical CA, while the resource-based conflict resolution provides a physically consistent and deadlock-free alternative to rule-based gap checking. The event-driven driver process, combined with the closing-speed safety gaps and the blockage-aware urgency inflation, produces physically realistic incident dynamics (upstream spillback and post-clearance recovery) without cooperative communication or centralized coordination among human-driven vehicles.
 
 Computational experiments with 20 independent replications demonstrated the framework's ability to reproduce expected traffic dynamics across multiple scenarios. The fundamental diagram validation confirmed close agreement with the theoretical triangular FD: on a ring road, which removes the entry boundary effect, the simulated capacity reaches 92 to 96\% of the analytic $q_{\max}$, with scatter patterns arising from per-driver heterogeneity. Under increasing AV penetration from 0\% to 70\%, served throughput increased by 18.7\% (from $5{,}885 \pm 24$ to $6{,}983 \pm 35$\,veh/h) and average delay decreased by 96\% (from $215 \pm 5$ to $8.6 \pm 0.3$\,s) on a congested 4-lane network with per-lane origin--destination flows. Both experiments show the same transition: once enough AVs are present for the network to serve the demand offered to it (99.8\% of 7{,}000\,veh/h at 70\% AV on the open freeway; 99.4\% of 3{,}600\,veh/h from 50\% AV at the lane drop and all of it at 70\%), throughput cannot record further capacity, and the benefit appears in delay, which falls by a further factor of three between the 50\% and 70\% bottleneck scenarios ($15.7 \pm 1.7$ to $4.8 \pm 0.2$\,s) whose throughputs are statistically indistinguishable. Sensitivity analysis showed that reducing the HDV action interval from 1.0\,s to 0.25\,s increases throughput by 6.1\%, most of it in the first halving, quantifying the structural gap between the discrete-event implementation and the continuous-time theoretical limit. The temporary incident experiment showed that backward-propagating stop-and-go waves, congestion spillback, and gradual recovery emerge naturally from the event-driven resource protocol.
 
 Across network sizes from 800 to 12{,}800 cells, the event count grew by 11.1 for a 16-fold increase in trip length, an empirical exponent of 0.87. The DES paradigm's event locality, where computational effort concentrates at congested locations and times, is a property fixed-timestep approaches cannot have without significant algorithmic modification. Nothing in the request--wait--seize--delay--release protocol, in the cell without rules, or in the event-driven re-evaluation is specific to vehicles: the pattern is a lattice of unit-capacity resources acquired by object processes, and it is in principle transferable wherever discrete space is a contended medium. That is a structural observation about the protocol rather than a demonstrated result, and one domain is reported here. Traffic is the case in which the pattern can be validated against a closed-form theory, which is why it is the case chosen.
 
 \subsection{Limitations}
+\label{sec:limitations}
 
-Several limitations of the current framework should be noted:
+Several limitations of the current framework should be noted; each names the work that would lift it.
 
 \begin{itemize}
-    \item \textbf{No empirical calibration.} All model parameters (reaction times, headway distributions, lane-change thresholds) are derived from representative values in the literature rather than calibrated to a specific field dataset. Validation against empirical trajectory data such as NGSIM or highD would require matching simulated and observed fundamental diagrams, headway distributions, and lane-change rates at specific sites. Until such calibration is performed, the quantitative predictions (absolute throughput, delay magnitudes) should be interpreted as framework demonstrations rather than site-specific forecasts.
+    \item \textbf{No empirical calibration.} All model parameters (reaction times, headway distributions, lane-change thresholds) are derived from representative values in the literature rather than calibrated to a specific field dataset, and the per-driver distributions (LogNormal for $\tau$ and action interval, Normal for slowdown probability) are literature-derived too, with lane-change parameters homogeneous within each vehicle type. Until such calibration is performed, the quantitative predictions (absolute throughput, delay magnitudes) should be interpreted as framework demonstrations rather than site-specific forecasts. The $T(x,n)$ trajectory output is suited to direct comparison with trajectory datasets such as NGSIM and highD, which provide vehicle-level passage times at discrete cross-sections; a calibration study would fit the reaction-time, headway and lane-change distributions to observed trajectories at specific sites and validate the fundamental diagram shape, headway distributions and congestion wave speeds.
 
     \item \textbf{Single unidirectional freeway segment.} The test network is a single straight freeway with on/off-ramps. There are no merge/diverge junctions, weaving sections, signalized ramp meters, or route-choice decisions. The resource-based architecture is in principle extensible to such geometries, but the current implementation does not support them.
 
-    \item \textbf{Static demand.} All experiments use constant origin--destination flow rates. The event-driven architecture is compatible with time-varying demand (injection rates can be scheduled as time-dependent events), but the current implementation does not expose this capability. Consequently, the framework has not been tested under peak-hour demand ramps, demand shocks, or diurnal patterns.
+    \item \textbf{Static demand.} All experiments use constant origin--destination flow rates. The event-driven architecture is compatible with time-varying demand (injection rates can be scheduled as time-dependent events), but the current implementation does not expose this capability, so the framework has not been tested under peak-hour demand ramps, demand shocks, or diurnal patterns.
 
-    \item \textbf{Limited heterogeneity calibration.} While per-driver parameter sampling (LogNormal for $\tau$ and action interval, Normal for slowdown probability) introduces within-type heterogeneity, the distribution parameters are literature-derived rather than fitted to observed driver populations. Lane-change parameters remain homogeneous within each vehicle type.
-
-    \item \textbf{Sensitivity scope.} The action-interval sensitivity analysis (Section~\ref{sec:exp_sensitivity}) covers only the all-HDV scenario (S1). Because the action interval is an HDV parameter and AVs operate on a fixed 10\,Hz controller cycle, the sensitivity is greatest in HDV-dominated traffic. At higher AV penetration levels, HDV behavioral parameters have proportionally less influence on aggregate performance. Extending the sensitivity analysis to mixed-traffic scenarios at low action intervals was computationally intractable within the experimental budget.
+    \item \textbf{Sensitivity scope.} The action-interval sensitivity analysis (Section~\ref{sec:exp_sensitivity}) covers only the all-HDV scenario (S1). Because the action interval is an HDV parameter and AVs operate on a fixed 10\,Hz controller cycle, the sensitivity is greatest in HDV-dominated traffic, and at higher AV penetration HDV behavioral parameters have proportionally less influence on aggregate performance. Extending the analysis to mixed-traffic scenarios at low action intervals was computationally intractable within the experimental budget; event batching or a parallel DES engine may be needed to make such runs tractable.
 
     \item \textbf{First-order car following.} Speed is a function of spacing with no explicit acceleration or deceleration bound (Section~\ref{sec:ca_comparison}). Extending the model to second order is outside the scope of this paper.
 
-    \item \textbf{No creeping during lane-change waits.} Vehicles already creep behind a leader that is still moving (Eq.~\eqref{eq:speed_target}); a vehicle waiting for a lane change does not. When a vehicle's lane-change request cannot be immediately satisfied (target lane cell occupied), the vehicle stops in its current cell and waits. In reality, drivers ``creep'' forward, inching into gaps incrementally. Modeling creeping requires partial cell occupancy or multi-cell resource acquisition, which is a natural extension of the resource framework.
+    \item \textbf{No creeping during lane-change waits.} Vehicles already creep behind a leader that is still moving (Eq.~\eqref{eq:speed_target}); a vehicle waiting for a lane change does not. When a vehicle's lane-change request cannot be immediately satisfied (target lane cell occupied), the vehicle stops in its current cell and waits. In reality, drivers ``creep'' forward, inching into gaps incrementally. Modeling creeping requires partial cell occupancy or multi-cell resource acquisition, a natural extension of the resource framework that would improve throughput prediction at high-demand weaving sections.
     \item \textbf{Prototype speed.} The implementation is Python on SimPy and is not tuned for speed, so the paper reports event counts and no run times. A compiled engine with the same event structure is future work.
 \end{itemize}
 
 \subsection{Future Research Directions}
 \label{sec:future}
 
-The ODCA-DES framework provides a foundation for several research directions:
+Beyond the calibration, demand and sensitivity extensions named above, and the extension to freeway networks through merge and diverge cells with multi-input or multi-output resource connections, the ODCA-DES framework provides a foundation for the following directions:
 
 \begin{itemize}
-    \item \textbf{Empirical calibration and validation.} The $T(x,n)$ trajectory output format is well-suited for direct comparison with trajectory datasets such as NGSIM and highD, which provide vehicle-level passage times at discrete cross-sections. A systematic calibration study would fit the reaction-time, headway, and lane-change distributions to observed trajectory data at specific sites, enabling quantitative validation of the fundamental diagram shape, headway distributions, and congestion wave speeds.
-
-    \item \textbf{Network-level extension.} The cell-based resource model can be extended to freeway networks by defining merge and diverge cells with multi-input or multi-output resource connections, enabling corridor-level simulations with interchanges, weaving sections, and route-choice decisions.
-
-    \item \textbf{Time-varying demand.} The event-driven architecture is compatible with time-varying injection rates scheduled as time-dependent events. Implementing and validating this capability would enable simulation of peak-hour demand ramps, demand shocks, and diurnal traffic patterns.
-
-    \item \textbf{Expanded sensitivity analysis.} Extending the action-interval sensitivity to mixed-traffic scenarios (S2--S4) would quantify the interaction between HDV behavioral granularity and AV penetration level. Computational advances (e.g., event batching or parallel DES engines) may be needed to make low-action-interval mixed-traffic runs tractable.
-
-    \item \textbf{Calibrated driver heterogeneity.} Calibrating the per-driver parameter distributions against empirical driver-behavior data would produce more realistic traffic dynamics and enable the study of behavioral variability effects on traffic stability and capacity.
-
-    \item \textbf{Creeping during lane-change waits.} Allowing vehicles to partially advance during lane-change waits would improve realism and throughput prediction, particularly at high-demand weaving sections.
-
     \item \textbf{Fewer events in free flow.} In less dense traffic a vehicle with no neighbour near it does not need to seize, cross and release every cell one at a time: it could acquire a stretch of free cells at once and be re-evaluated less often, so the interval between its evaluations can grow with the free road ahead of it. This would cut the movement events that dominate the event count (Section~\ref{sec:exp_event_count}).
 
     \item \textbf{Transfer to a second contended-space domain.} The resource protocol is stated independently of vehicles, but only one domain is reported here. Applying it to another discrete-space system in which occupancy is exclusive and waiting is the congestion mechanism, such as block-signalled rail or automated warehouse aisles, would test whether the analytical tractability shown in Section~\ref{sec:analytical} is a property of the protocol or of the traffic case.
