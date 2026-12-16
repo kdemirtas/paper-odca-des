@@ -12,8 +12,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-src=paper-odca-des_smpt.tex
-supplement=supplement_smpt.tex
+src=paper-odca-des_physa.tex
+supplement=supplement_physa.tex
 stem=paper-odca-des
 supstem=supplement
 out=preprint/source

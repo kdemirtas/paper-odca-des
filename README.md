@@ -21,10 +21,10 @@ Key features:
 
 ```
 paper/                     LaTeX manuscript (Elsevier elsarticle format)
-  paper-odca-des_smpt.tex    Manuscript source
-  supplement_smpt.tex        Supplementary material (worked example, incident density heatmaps)
+  paper-odca-des_physa.tex    Manuscript source
+  supplement_physa.tex        Supplementary material (worked example, incident density heatmaps)
   references.bib             Bibliography
-  highlights_smpt.txt        Highlights file for the journal's submission system
+  highlights_physa.txt        Highlights file for the journal's submission system
   elsarticle.cls, elsarticle-num-names.bst   Class and bibliography style
   make-submission.sh         Journal build: the PDFs and the source package for the submission system
   make-preprint.sh           Preprint build (no journal footer): the PDFs and their source archive
@@ -116,7 +116,7 @@ cd paper
 ./make-preprint.sh     # preprint/paper-odca-des.pdf, preprint/paper-odca-des-supplement.pdf and preprint/paper-odca-des.tar.gz
 ```
 
-Both build the manuscript, `paper-odca-des_smpt.tex`, and its supplement, `supplement_smpt.tex`,
+Both build the manuscript, `paper-odca-des_physa.tex`, and its supplement, `supplement_physa.tex`,
 in a clean folder. Only the PDFs are tracked; the archives beside them (the journal's source
 package, the preprint's source) are not. The preprint PDFs are the files for the Zenodo record.
 
