@@ -12,7 +12,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-journal=smpt
+journal=physa
 src=paper-odca-des_${journal}.tex
 supplement=supplement_${journal}.tex
 name=paper-odca-des
